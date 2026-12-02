@@ -1,0 +1,591 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, status_badge, progress_bar %}
+
+{% block title %}Reports{% endblock %}
+{% block page_title %}Reports{% endblock %}
+{% block page_subtitle %}Portfolio performance report{% endblock %}
+
+{% block content %}
+
+<div class="page-head no-print">
+    <div>
+        <span class="section-eyebrow">Reporting workspace</span>
+        <h2>Portfolio performance report</h2>
+        <p>Assess delivery health, review flagged projects and export a board-ready summary.</p>
+    </div>
+
+    <div class="page-head-actions">
+        <a class="btn btn-ghost" href="{{ url_for('export_reports_csv') }}">
+            {{ icon('download', 16) }} Export CSV
+        </a>
+        <button type="button" class="btn btn-ghost" onclick="window.print()">
+            {{ icon('printer', 16) }} Print / PDF
+        </button>
+        <a class="btn" href="{{ url_for('projects_page') }}">
+            {{ icon('projects', 16) }} Manage projects
+        </a>
+    </div>
+</div>
+
+<article class="report-doc">
+
+    <header class="report-doc-head">
+        <div class="report-brandline">
+            <span class="report-brandmark">{{ icon('building', 20) }}</span>
+            <div>
+                <strong>SmartInfra Monitor</strong>
+                <span>Infrastructure development monitoring system</span>
+            </div>
+        </div>
+
+        <div class="report-doc-meta">
+            <div>
+                <span>Report ID</span>
+                <strong>{{ report_id }}</strong>
+            </div>
+            <div>
+                <span>Generated</span>
+                <strong>{{ generated_at }}</strong>
+            </div>
+            <div>
+                <span>Prepared for</span>
+                <strong>{{ user_name or 'Portfolio owner' }}</strong>
+            </div>
+        </div>
+    </header>
+
+    <section class="report-cover">
+        <div class="report-cover-main">
+            <span class="section-eyebrow">Portfolio report</span>
+            <h2>Project portfolio report</h2>
+            <p>
+                A point-in-time summary of recorded completion and delivery status across
+                every project in your workspace.
+            </p>
+
+            <div class="report-meta">
+                <span class="chip">{{ icon('calendar', 14) }} As of {{ generated_date }} · {{ generated_time }}</span>
+                <span class="chip">{{ icon('user', 14) }} {{ user_name or 'Portfolio owner' }}</span>
+                <span class="chip">
+                    {{ icon('projects', 14) }}
+                    {{ total_projects }} project{{ '' if total_projects == 1 else 's' }}
+                </span>
+                <span class="chip">{{ icon('shield', 14) }} Confidential</span>
+            </div>
+        </div>
+
+        <div class="report-health {% if not total_projects %}is-neutral{% else %}is-{{ health_tone }}{% endif %}">
+            <span class="report-health-label">Portfolio health</span>
+            <strong>{{ health_score if total_projects else '—' }}<small>/100</small></strong>
+            <span class="report-health-status">
+                {{ health_label if total_projects else 'Awaiting data' }}
+            </span>
+            <div class="report-health-bar" aria-hidden="true">
+                <span style="width: {{ health_score if total_projects else 0 }}%"></span>
+            </div>
+            <p>60% status mix · 40% average completion</p>
+        </div>
+    </section>
+
+    <section class="report-exec">
+        <div class="report-exec-main">
+            <span class="section-eyebrow">Executive summary</span>
+            <h3>
+                {% if not total_projects %}
+                    No project data is available for this reporting period
+                {% elif health_score >= 75 %}
+                    Portfolio delivery is healthy and tracking toward target
+                {% elif health_score >= 50 %}
+                    Portfolio requires targeted attention in several areas
+                {% else %}
+                    Portfolio is in a critical position and needs immediate action
+                {% endif %}
+            </h3>
+            <p>
+                {% if total_projects %}
+                    {{ total_projects }} project{{ '' if total_projects == 1 else 's' }}
+                    are included in this report. {{ on_track }} are on track,
+                    {{ at_risk }} at risk and {{ delayed }} delayed. Average recorded
+                    completion is {{ avg_progress }}%, with {{ flagged_count }}
+                    project{{ '' if flagged_count == 1 else 's' }} requiring management
+                    attention.
+                {% else %}
+                    Create a project and record progress to generate a portfolio report
+                    with delivery health, risk and completion analysis.
+                {% endif %}
+            </p>
+        </div>
+
+        <div class="report-exec-side">
+            <div>
+                <span>Health score</span>
+                <strong class="report-exec-value is-{{ health_tone if total_projects else 'neutral' }}">
+                    {{ health_score if total_projects else '—' }}
+                    {% if total_projects %}<small>/100</small>{% endif %}
+                </strong>
+            </div>
+            <div>
+                <span>At or above target</span>
+                <strong class="report-exec-value">
+                    {{ on_target_count if total_projects else '—' }}{% if total_projects %}<small>/{{ total_projects }}</small>{% endif %}
+                </strong>
+            </div>
+            <div>
+                <span>Average gap to target</span>
+                <strong class="report-exec-value">
+                    {{ average_gap if total_projects else '—' }}{% if total_projects %}<small> pts</small>{% endif %}
+                </strong>
+            </div>
+        </div>
+    </section>
+
+    <section class="stat-grid kpi-grid report-kpis">
+        <article class="stat-card">
+            <div class="stat-card-top">
+                <span class="stat-label">Total projects</span>
+                <span class="stat-icon is-info">{{ icon('projects', 18) }}</span>
+            </div>
+            <div class="stat-value-row">
+                <span class="stat-number">{{ total_projects }}</span>
+                {% if total_projects %}
+                    <span class="stat-trend is-warning">{{ flagged_count }} flagged</span>
+                {% endif %}
+            </div>
+            <div class="stat-split" aria-hidden="true">
+                {% if total_projects %}
+                    <span class="is-success" style="width: {{ on_track_percent }}%"></span>
+                    <span class="is-warning" style="width: {{ at_risk_percent }}%"></span>
+                    <span class="is-danger" style="width: {{ delayed_percent }}%"></span>
+                {% else %}
+                    <span class="is-empty" style="width: 100%"></span>
+                {% endif %}
+            </div>
+            <p class="stat-foot">Included in this report</p>
+        </article>
+
+        <article class="stat-card">
+            <div class="stat-card-top">
+                <span class="stat-label">On track</span>
+                <span class="stat-icon is-success">{{ icon('check-circle', 18) }}</span>
+            </div>
+            <div class="stat-value-row">
+                <span class="stat-number is-success">{{ on_track }}</span>
+                <span class="stat-trend is-success">{{ on_track_percent }}%</span>
+            </div>
+            <div class="stat-meter"><span class="is-success" style="width: {{ on_track_percent }}%"></span></div>
+            <p class="stat-foot">{{ on_track_percent }}% of the portfolio at or above target</p>
+        </article>
+
+        <article class="stat-card">
+            <div class="stat-card-top">
+                <span class="stat-label">At risk</span>
+                <span class="stat-icon is-warning">{{ icon('alert', 18) }}</span>
+            </div>
+            <div class="stat-value-row">
+                <span class="stat-number is-warning">{{ at_risk }}</span>
+                <span class="stat-trend is-warning">{{ at_risk_percent }}%</span>
+            </div>
+            <div class="stat-meter"><span class="is-warning" style="width: {{ at_risk_percent }}%"></span></div>
+            <p class="stat-foot">{{ at_risk_percent }}% need a closer review</p>
+        </article>
+
+        <article class="stat-card">
+            <div class="stat-card-top">
+                <span class="stat-label">Delayed</span>
+                <span class="stat-icon is-danger">{{ icon('clock', 18) }}</span>
+            </div>
+            <div class="stat-value-row">
+                <span class="stat-number is-danger">{{ delayed }}</span>
+                <span class="stat-trend is-danger">{{ delayed_percent }}%</span>
+            </div>
+            <div class="stat-meter"><span class="is-danger" style="width: {{ delayed_percent }}%"></span></div>
+            <p class="stat-foot">{{ delayed_percent }}% of the portfolio is behind schedule</p>
+        </article>
+    </section>
+
+    <section class="section report-insights">
+        <div class="section-head">
+            <div>
+                <span class="section-eyebrow">Snapshot</span>
+                <h2>Portfolio insights</h2>
+                <p>Highlights drawn from the latest saved project values.</p>
+            </div>
+        </div>
+
+        <div class="report-insight-grid">
+            <article class="report-insight is-success">
+                <span class="report-insight-icon">{{ icon('trend', 16) }}</span>
+                <span class="report-insight-label">Strongest performer</span>
+                <strong>{{ top_project['name'] if top_project else '—' }}</strong>
+                <p>
+                    {% if top_project %}
+                        {{ top_project_progress }}% recorded completion{% if top_project['location'] %} · {{ top_project['location'] }}{% endif %}
+                    {% else %}
+                        No project data
+                    {% endif %}
+                </p>
+            </article>
+
+            <article class="report-insight is-danger">
+                <span class="report-insight-icon">{{ icon('alert', 16) }}</span>
+                <span class="report-insight-label">Priority attention</span>
+                <strong>{{ attention_project['name'] if attention_project else '—' }}</strong>
+                <p>
+                    {% if attention_project %}
+                        {{ attention_project_progress }}% recorded completion · {{ attention_gap }} pts below target
+                    {% else %}
+                        No project data
+                    {% endif %}
+                </p>
+            </article>
+
+            <article class="report-insight is-info">
+                <span class="report-insight-icon">{{ icon('chart', 16) }}</span>
+                <span class="report-insight-label">Median completion</span>
+                <strong>{{ median_progress }}%</strong>
+                <p>Middle project in the portfolio</p>
+            </article>
+
+            <article class="report-insight is-warning">
+                <span class="report-insight-icon">{{ icon('clock', 16) }}</span>
+                <span class="report-insight-label">Flagged projects</span>
+                <strong>{{ flagged_count }}</strong>
+                <p>{{ at_risk }} at risk · {{ delayed }} delayed</p>
+            </article>
+        </div>
+    </section>
+
+    {% if total_projects %}
+    <section class="section report-analysis">
+        <div class="section-head">
+            <div>
+                <span class="section-eyebrow">Summary</span>
+                <h2>Portfolio health</h2>
+                <p>Completion profile and status distribution for this reporting period.</p>
+            </div>
+            <span class="chip">{{ generated_at }}</span>
+        </div>
+
+        <div class="grid grid-2 report-summary">
+            <article class="card report-panel">
+                <div class="card-head">
+                    <div>
+                        <h3>Completion profile</h3>
+                        <p>Average recorded progress against the 70% on-track target.</p>
+                    </div>
+                    <span class="stat-trend">{{ avg_progress }}% avg.</span>
+                </div>
+
+                <div class="report-completion">
+                    <div class="report-completion-head">
+                        <strong>{{ avg_progress }}%</strong>
+                        <span>average recorded completion</span>
+                    </div>
+
+                    {{ progress_bar(avg_progress, 'brand', true, false, true) }}
+
+                    <div class="report-scale" aria-hidden="true">
+                        <span>0%</span>
+                        <span class="report-scale-mark">70% target</span>
+                        <span class="report-scale-end">100%</span>
+                    </div>
+
+                    <div class="report-stat-list">
+                        <div class="report-stat-row">
+                            <span class="distribution-dot is-success"></span>
+                            <span>Meeting the 70% target</span>
+                            <strong>{{ on_target_count }}</strong>
+                        </div>
+                        <div class="report-stat-row">
+                            <span class="distribution-dot is-danger"></span>
+                            <span>Below the 70% target</span>
+                            <strong>{{ below_target_count }}</strong>
+                        </div>
+                        <div class="report-stat-row">
+                            <span class="distribution-dot is-warning"></span>
+                            <span>Flagged for review</span>
+                            <strong>{{ flagged_count }}</strong>
+                        </div>
+                    </div>
+                </div>
+            </article>
+
+            <article class="card report-panel">
+                <div class="card-head">
+                    <div>
+                        <h3>Status distribution</h3>
+                        <p>Share of the portfolio in each delivery state.</p>
+                    </div>
+                    <span class="chip">{{ total_projects }} total</span>
+                </div>
+
+                <div class="distribution report-distribution">
+                    <div class="distribution-row">
+                        <span class="distribution-label"><span class="distribution-dot is-success"></span>On track</span>
+                        <span class="distribution-value">{{ on_track }} · {{ on_track_percent }}%</span>
+                    </div>
+                    <div class="distribution-bar"><span class="is-success" style="width: {{ on_track_percent }}%"></span></div>
+
+                    <div class="distribution-row">
+                        <span class="distribution-label"><span class="distribution-dot is-warning"></span>At risk</span>
+                        <span class="distribution-value">{{ at_risk }} · {{ at_risk_percent }}%</span>
+                    </div>
+                    <div class="distribution-bar"><span class="is-warning" style="width: {{ at_risk_percent }}%"></span></div>
+
+                    <div class="distribution-row">
+                        <span class="distribution-label"><span class="distribution-dot is-danger"></span>Delayed</span>
+                        <span class="distribution-value">{{ delayed }} · {{ delayed_percent }}%</span>
+                    </div>
+                    <div class="distribution-bar"><span class="is-danger" style="width: {{ delayed_percent }}%"></span></div>
+                </div>
+
+                <div class="overview-footer">
+                    <span class="overview-footer-note">
+                        {{ icon('info', 14) }}
+                        On track at 70%+ · At risk 40–69% · Delayed below 40%
+                    </span>
+                    <a class="link no-print" href="{{ url_for('alerts') }}">
+                        Alert centre {{ icon('chevron-right', 13) }}
+                    </a>
+                </div>
+            </article>
+        </div>
+    </section>
+
+    <section class="section report-bands-section">
+        <div class="section-head">
+            <div>
+                <span class="section-eyebrow">Distribution</span>
+                <h2>Completion bands</h2>
+                <p>Number of projects in each completion range.</p>
+            </div>
+            <span class="chip">{{ total_projects }} project{{ '' if total_projects == 1 else 's' }}</span>
+        </div>
+
+        <section class="card report-bands-card">
+            <div class="distribution report-distribution">
+                {% for band in completion_bands %}
+                    <div class="distribution-row">
+                        <span class="distribution-label">
+                            <span class="distribution-dot {{ band.tone }}"></span>
+                            {{ band.label }}
+                        </span>
+                        <span class="distribution-value">{{ band.count }} · {{ band.percent }}%</span>
+                    </div>
+                    <div class="distribution-bar">
+                        <span class="{{ band.tone }}" style="width: {{ band.percent }}%"></span>
+                    </div>
+                {% endfor %}
+            </div>
+        </section>
+    </section>
+    {% endif %}
+
+    <section class="section report-risk">
+        <div class="section-head">
+            <div>
+                <span class="section-eyebrow">Risk register</span>
+                <h2>Projects requiring attention</h2>
+                <p>Flagged projects ordered by lowest recorded completion.</p>
+            </div>
+            <span class="chip">{{ flagged_count }} flagged</span>
+        </div>
+
+        {% if flagged_projects %}
+            <div class="report-risk-grid">
+                {% for project in flagged_projects %}
+                    {% set progress = [[project['progress']|default(0)|int, 0]|max, 100]|min %}
+                    {% set gap = [70 - progress, 0]|max %}
+                    {% set tone = 'is-danger' if project['status'] == 'Delayed' else 'is-warning' %}
+
+                    <article class="report-risk-card {{ tone }}">
+                        <div class="report-risk-head">
+                            <div>
+                                <strong>{{ project['name'] }}</strong>
+                                <span>{{ icon('location', 12) }} {{ project['location'] }}</span>
+                            </div>
+                            {{ status_badge(project['status']) }}
+                        </div>
+
+                        <div class="report-risk-metric">
+                            <span>{{ progress }}% complete</span>
+                            <span>{{ gap }} pts to target</span>
+                        </div>
+
+                        {{ progress_bar(progress, 'auto', false, false, true) }}
+
+                        <p>
+                            {{ project['description'][:120] if project['description'] else 'No description recorded for this project.' }}{% if project['description'] and project['description']|length > 120 %}…{% endif %}
+                        </p>
+                    </article>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="report-clear">
+                {{ icon('check-circle', 22) }}
+                <div>
+                    <strong>No projects are currently flagged</strong>
+                    <span>Every project in this portfolio is on track.</span>
+                </div>
+            </div>
+        {% endif %}
+    </section>
+
+    <section class="section report-details">
+        <div class="section-head">
+            <div>
+                <span class="section-eyebrow">Detail</span>
+                <h2>Project details</h2>
+                <p>Saved progress, target position and status for each project.</p>
+            </div>
+            {% if projects %}
+                <span class="chip">{{ projects|length }} row{{ '' if projects|length == 1 else 's' }}</span>
+            {% endif %}
+        </div>
+
+        <section class="card report-table-card">
+            {% if projects %}
+                <div class="table-wrap report-table-wrap">
+                    <table class="report-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 42px;">#</th>
+                                <th>Project</th>
+                                <th>Location</th>
+                                <th style="min-width: 190px;">Recorded progress</th>
+                                <th>Target</th>
+                                <th>Status</th>
+                                <th>Added</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for project in projects %}
+                                {% set progress = [[project['progress']|default(0)|int, 0]|max, 100]|min %}
+                                {% set gap = [70 - progress, 0]|max %}
+                                {% set tone = 'is-danger' if project['status'] == 'Delayed' else ('is-warning' if project['status'] == 'At Risk' else 'is-success') %}
+                                <tr class="report-row {{ tone }}">
+                                    <td class="report-rank">{{ loop.index }}</td>
+                                    <td>
+                                        <div class="table-project">{{ project['name'] }}</div>
+                                        {% if project['description'] %}
+                                            <div class="small muted" style="margin-top: 3px;">
+                                                {{ project['description'][:90] }}{% if project['description']|length > 90 %}…{% endif %}
+                                            </div>
+                                        {% endif %}
+                                    </td>
+                                    <td>{{ project['location'] }}</td>
+                                    <td>
+                                        {{ progress_bar(progress, 'auto', false, false, true) }}
+                                        <div class="progress-meta">
+                                            <span>Completion</span>
+                                            <strong>{{ progress }}%</strong>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        {% if progress >= 70 %}
+                                            <span class="report-target is-success">Meets target</span>
+                                        {% else %}
+                                            <span class="report-target is-warning">{{ gap }} pts below</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>{{ status_badge(project['status']) }}</td>
+                                    <td class="report-created">
+                                        {% if project['created_at'] %}
+                                            {{ project['created_at']|datefmt }}
+                                        {% else %}
+                                            —
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="report-mobile-list">
+                    {% for project in projects %}
+                        {% set progress = [[project['progress']|default(0)|int, 0]|max, 100]|min %}
+                        {% set gap = [70 - progress, 0]|max %}
+                        {% set tone = 'is-danger' if project['status'] == 'Delayed' else ('is-warning' if project['status'] == 'At Risk' else 'is-success') %}
+
+                        <article class="report-mobile-card {{ tone }}">
+                            <div class="report-mobile-head">
+                                <div>
+                                    <strong>{{ loop.index }}. {{ project['name'] }}</strong>
+                                    <span>{{ icon('location', 12) }} {{ project['location'] }}</span>
+                                </div>
+                                {{ status_badge(project['status']) }}
+                            </div>
+
+                            {% if project['description'] %}
+                                <p class="small muted">
+                                    {{ project['description'][:96] }}{% if project['description']|length > 96 %}…{% endif %}
+                                </p>
+                            {% endif %}
+
+                            {{ progress_bar(progress, 'auto', false, false, true) }}
+                            <div class="progress-meta">
+                                <span>Completion</span>
+                                <strong>{{ progress }}%</strong>
+                            </div>
+
+                            <div class="report-mobile-foot">
+                                {% if progress >= 70 %}
+                                    <span class="report-target is-success">Meets target</span>
+                                {% else %}
+                                    <span class="report-target is-warning">{{ gap }} pts below target</span>
+                                {% endif %}
+                                {% if project['created_at'] %}
+                                    <span class="report-mobile-date">{{ icon('calendar', 12) }} Added {{ project['created_at']|datefmt }}</span>
+                                {% endif %}
+                            </div>
+                        </article>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="empty-state" style="border: 0; box-shadow: none; padding: 36px 16px;">
+                    <div class="empty-icon">{{ icon('reports', 24) }}</div>
+                    <h3>No projects to report</h3>
+                    <p>Create a project first to generate its report here.</p>
+                    <a class="btn" href="{{ url_for('projects_page') }}">
+                        {{ icon('plus', 16) }} Create a project
+                    </a>
+                </div>
+            {% endif %}
+        </section>
+    </section>
+
+    <section class="report-signoff">
+        <div class="report-signoff-copy">
+            <span class="section-eyebrow">Sign-off</span>
+            <h3>Report prepared by</h3>
+            <p>{{ user_name or 'Portfolio owner' }} · {{ generated_at }}</p>
+            <p class="small muted">
+                Report {{ report_id }}. This summary reflects saved project values at the
+                time of generation and has not been independently verified.
+            </p>
+        </div>
+
+        <div class="report-signoff-fields">
+            <div class="signoff-line"><span>Signature</span></div>
+            <div class="signoff-line"><span>Date</span></div>
+        </div>
+    </section>
+
+    <footer class="report-doc-foot">
+        <span>{{ report_id }} · SmartInfra Monitor</span>
+        <span>Confidential — generated {{ generated_at }}</span>
+    </footer>
+
+</article>
+
+<div class="notice notice-neutral no-print">
+    {{ icon('info', 17) }}
+    <span>
+        Note: progress and status reflect values saved for each project and are not
+        independently verified by this report. AI activity scores are not the same
+        as construction completion.
+    </span>
+</div>
+
+{% endblock %}

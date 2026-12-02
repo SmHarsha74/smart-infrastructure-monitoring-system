@@ -1,0 +1,611 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, status_badge, progress_bar %}
+
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+{% block page_subtitle %}Portfolio health at a glance{% endblock %}
+
+{% block content %}
+
+{% set delayed_projects = projects|selectattr('status', 'equalto', 'Delayed')|list %}
+{% set risk_projects = projects|selectattr('status', 'equalto', 'At Risk')|list %}
+{% set priority_projects = delayed_projects|sort(attribute='progress') + risk_projects|sort(attribute='progress') %}
+
+<section class="hero hero-dashboard">
+    <div class="hero-content">
+        <span class="hero-eyebrow">{{ icon('sparkle', 14) }} SmartInfra intelligence</span>
+        <h2>Welcome back, {{ user_name or 'there' }}</h2>
+        <p>
+            Monitor progress across every site, spot projects that need attention,
+            and turn uploaded site media into AI-assisted construction insights.
+        </p>
+
+        <div class="hero-actions">
+            <a class="btn btn-light" href="{{ url_for('projects_page') }}">
+                {{ icon('plus', 16) }} New project
+            </a>
+            <a class="btn btn-soft" href="{{ url_for('upload') }}">
+                {{ icon('camera', 16) }} Upload site media
+            </a>
+        </div>
+    </div>
+
+    <div class="hero-health">
+        <div class="health-dial {% if not total_projects %}is-neutral{% else %}is-{{ health_tone }}{% endif %}"
+             style="--value: {{ health_score if total_projects else 0 }};"
+             title="Portfolio health index — 60% status mix and 40% average completion">
+            <div class="health-dial-inner">
+                <strong>{{ health_score if total_projects else '—' }}</strong>
+                <span>Health index</span>
+            </div>
+        </div>
+        <div class="hero-health-meta">
+            <span class="health-pill {% if not total_projects %}is-neutral{% else %}is-{{ health_tone }}{% endif %}">
+                <span class="health-dot"></span>
+                {% if not total_projects %}Awaiting data{% else %}{{ health_label }}{% endif %}
+            </span>
+            <p>
+                {% if total_projects %}
+                    {{ on_track }} of {{ total_projects }} project{{ '' if total_projects == 1 else 's' }} on track
+                {% else %}
+                    Add a project to start scoring portfolio health
+                {% endif %}
+            </p>
+        </div>
+    </div>
+</section>
+
+<section class="stat-grid kpi-grid">
+    <article class="stat-card">
+        <div class="stat-card-top">
+            <span class="stat-label">Total projects</span>
+            <span class="stat-icon is-info">{{ icon('projects', 18) }}</span>
+        </div>
+        <div class="stat-value-row">
+            <span class="stat-number">{{ total_projects }}</span>
+            {% if total_projects %}
+                <span class="stat-trend is-warning">{{ flagged_count }} flagged</span>
+            {% endif %}
+        </div>
+        <div class="stat-split" aria-hidden="true">
+            {% if total_projects %}
+                <span class="is-success" style="width: {{ on_track_percent }}%"></span>
+                <span class="is-warning" style="width: {{ at_risk_percent }}%"></span>
+                <span class="is-danger" style="width: {{ delayed_percent }}%"></span>
+            {% else %}
+                <span class="is-empty" style="width: 100%"></span>
+            {% endif %}
+        </div>
+        <p class="stat-foot">Across your monitored site{{ '' if total_projects == 1 else 's' }}</p>
+    </article>
+
+    <article class="stat-card">
+        <div class="stat-card-top">
+            <span class="stat-label">On track</span>
+            <span class="stat-icon is-success">{{ icon('check-circle', 18) }}</span>
+        </div>
+        <div class="stat-value-row">
+            <span class="stat-number is-success">{{ on_track }}</span>
+            <span class="stat-trend is-success">{{ on_track_percent }}%</span>
+        </div>
+        <div class="stat-meter"><span class="is-success" style="width: {{ on_track_percent }}%"></span></div>
+        <p class="stat-foot">{{ on_track_percent }}% of the portfolio at or above target</p>
+    </article>
+
+    <article class="stat-card">
+        <div class="stat-card-top">
+            <span class="stat-label">At risk</span>
+            <span class="stat-icon is-warning">{{ icon('alert', 18) }}</span>
+        </div>
+        <div class="stat-value-row">
+            <span class="stat-number is-warning">{{ at_risk }}</span>
+            <span class="stat-trend is-warning">{{ at_risk_percent }}%</span>
+        </div>
+        <div class="stat-meter"><span class="is-warning" style="width: {{ at_risk_percent }}%"></span></div>
+        <p class="stat-foot">{{ at_risk_percent }}% need a closer review</p>
+    </article>
+
+    <article class="stat-card">
+        <div class="stat-card-top">
+            <span class="stat-label">Delayed</span>
+            <span class="stat-icon is-danger">{{ icon('clock', 18) }}</span>
+        </div>
+        <div class="stat-value-row">
+            <span class="stat-number is-danger">{{ delayed }}</span>
+            <span class="stat-trend is-danger">{{ delayed_percent }}%</span>
+        </div>
+        <div class="stat-meter"><span class="is-danger" style="width: {{ delayed_percent }}%"></span></div>
+        <p class="stat-foot">{{ delayed_percent }}% of the portfolio is behind schedule</p>
+    </article>
+</section>
+
+{% if total_projects %}
+<section class="section">
+    <div class="section-head">
+        <div>
+            <span class="section-eyebrow">Overview</span>
+            <h2>Portfolio performance</h2>
+            <p>Completion and status health across all of your projects.</p>
+        </div>
+        <a class="link" href="{{ url_for('reports') }}">
+            Open reports {{ icon('arrow-right', 14) }}
+        </a>
+    </div>
+
+    <div class="grid grid-main-aside portfolio-overview">
+        <article class="card">
+            <div class="card-head">
+                <div>
+                    <h3>Completion &amp; status mix</h3>
+                    <p>Average recorded progress and how the portfolio is distributed.</p>
+                </div>
+                <span class="chip">{{ total_projects }} project{{ '' if total_projects == 1 else 's' }}</span>
+            </div>
+
+            <div class="overview-completion">
+                <div class="gauge" style="--value: {{ avg_progress }}; --gauge-color: var(--brand-600);">
+                    <div class="gauge-inner">
+                        <strong>{{ avg_progress }}%</strong>
+                        <span>avg. complete</span>
+                    </div>
+                </div>
+
+                <div class="overview-copy">
+                    <p class="overview-lead">
+                        {% if health_score >= 75 %}
+                            The portfolio is in healthy shape. Keep momentum and watch the flagged sites.
+                        {% elif health_score >= 50 %}
+                            Performance is mixed. A few targeted interventions should stabilise delivery.
+                        {% else %}
+                            Several sites need intervention. Prioritise the delayed projects below.
+                        {% endif %}
+                    </p>
+
+                    <div class="distribution">
+                        <div class="distribution-row">
+                            <span class="distribution-label"><span class="distribution-dot is-success"></span>On track</span>
+                            <span class="distribution-value">{{ on_track }} · {{ on_track_percent }}%</span>
+                        </div>
+                        <div class="distribution-bar"><span class="is-success" style="width: {{ on_track_percent }}%"></span></div>
+
+                        <div class="distribution-row">
+                            <span class="distribution-label"><span class="distribution-dot is-warning"></span>At risk</span>
+                            <span class="distribution-value">{{ at_risk }} · {{ at_risk_percent }}%</span>
+                        </div>
+                        <div class="distribution-bar"><span class="is-warning" style="width: {{ at_risk_percent }}%"></span></div>
+
+                        <div class="distribution-row">
+                            <span class="distribution-label"><span class="distribution-dot is-danger"></span>Delayed</span>
+                            <span class="distribution-value">{{ delayed }} · {{ delayed_percent }}%</span>
+                        </div>
+                        <div class="distribution-bar"><span class="is-danger" style="width: {{ delayed_percent }}%"></span></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="overview-footer">
+                <span class="overview-footer-note">
+                    {{ icon('info', 14) }}
+                    On track at 70% or above · At risk from 40–69% · Delayed below 40%
+                </span>
+                <a class="link" href="{{ url_for('alerts') }}">
+                    Alert centre {{ icon('chevron-right', 13) }}
+                </a>
+            </div>
+        </article>
+
+        <article class="card card-priority">
+            <div class="card-head">
+                <div>
+                    <h3>Priority queue</h3>
+                    <p>Delayed sites first, then projects marked at risk.</p>
+                </div>
+                {% if priority_projects %}
+                    <span class="count-badge is-danger">{{ priority_projects|length }}</span>
+                {% else %}
+                    <span class="stat-icon is-success" style="width: 34px; height: 34px;">
+                        {{ icon('check', 16) }}
+                    </span>
+                {% endif %}
+            </div>
+
+            {% if priority_projects %}
+                <div class="priority-list">
+                    {% for project in priority_projects[:4] %}
+                        {% set progress = [[project['progress']|default(0)|int, 0]|max, 100]|min %}
+                        {% set is_delayed = project['status'] == 'Delayed' %}
+                        {% set gap = [70 - progress, 0]|max %}
+                        <a class="priority-row {{ 'is-danger' if is_delayed else 'is-warning' }}"
+                           href="{{ url_for('project_monitoring', project_id=project['id']) }}">
+                            <span class="priority-icon">
+                                {{ icon('clock' if is_delayed else 'alert', 15) }}
+                            </span>
+                            <span class="priority-body">
+                                <span class="priority-top">
+                                    <strong>{{ project['name'] }}</strong>
+                                    <span class="priority-pct">{{ progress }}%</span>
+                                </span>
+                                <span class="priority-sub">
+                                    {{ project['location'] }} · {{ gap }} pts to on track
+                                </span>
+                                <span class="priority-track">
+                                    <span class="{{ 'is-danger' if is_delayed else 'is-warning' }}"
+                                          style="width: {{ progress }}%"></span>
+                                </span>
+                            </span>
+                            <span class="priority-open">{{ icon('chevron-right', 15) }}</span>
+                        </a>
+                    {% endfor %}
+                </div>
+
+                <a class="btn btn-ghost btn-sm btn-block mt-2" href="{{ url_for('alerts') }}">
+                    {{ icon('bell', 14) }} Review all {{ priority_projects|length }} alert{{ '' if priority_projects|length == 1 else 's' }}
+                </a>
+            {% else %}
+                <div class="clear-state">
+                    <span class="clear-state-icon">{{ icon('check-circle', 22) }}</span>
+                    <div>
+                        <strong>All clear</strong>
+                        <p>No projects are currently marked at risk or delayed.</p>
+                    </div>
+                </div>
+            {% endif %}
+        </article>
+    </div>
+</section>
+
+<section class="section">
+    <div class="section-head">
+        <div>
+            <span class="section-eyebrow">Visual insights</span>
+            <h2>Portfolio analytics</h2>
+            <p>Live charts generated from your saved project data.</p>
+        </div>
+    </div>
+
+    <div class="grid grid-2">
+        <article class="card">
+            <div class="card-head">
+                <div>
+                    <h3>Status breakdown</h3>
+                    <p>Distribution by current project status.</p>
+                </div>
+                <span class="chip">{{ total_projects }} total</span>
+            </div>
+
+            <div class="chart-wrap chart-doughnut">
+                <canvas id="statusChart"></canvas>
+                <div class="chart-center">
+                    <strong>{{ total_projects }}</strong>
+                    <span>Project{{ '' if total_projects == 1 else 's' }}</span>
+                </div>
+            </div>
+
+            <div class="chart-legend">
+                <span><span class="distribution-dot is-success"></span>On track <strong>{{ on_track }}</strong></span>
+                <span><span class="distribution-dot is-warning"></span>At risk <strong>{{ at_risk }}</strong></span>
+                <span><span class="distribution-dot is-danger"></span>Delayed <strong>{{ delayed }}</strong></span>
+            </div>
+        </article>
+
+        <article class="card">
+            <div class="card-head">
+                <div>
+                    <h3>Progress by project</h3>
+                    <p>Compare recorded completion, colour-coded by health.</p>
+                </div>
+            </div>
+
+            {% set chart_height = [[projects|length * 36 + 56, 260]|max, 460]|min %}
+            <div class="chart-wrap" style="height: {{ chart_height }}px;">
+                <canvas id="progressChart"></canvas>
+            </div>
+        </article>
+    </div>
+</section>
+
+<section class="section">
+    <div class="grid grid-main-aside">
+        <article class="card">
+            <div class="card-head">
+                <div>
+                    <h3>Project progress</h3>
+                    <p>Newest projects first. Open a project to review monitoring data.</p>
+                </div>
+                <a class="link" href="{{ url_for('projects_page') }}">
+                    View all {{ icon('chevron-right', 14) }}
+                </a>
+            </div>
+
+            <div class="data-list">
+                <div class="data-list-head">
+                    <span>Project</span>
+                    <span>Status</span>
+                    <span>Progress</span>
+                    <span></span>
+                </div>
+
+                {% for project in projects[:6] %}
+                    {% set progress = [[project['progress']|default(0)|int, 0]|max, 100]|min %}
+                    {% set tone = 'is-danger' if project['status'] == 'Delayed' else ('is-warning' if project['status'] == 'At Risk' else 'is-success') %}
+                    <a class="data-row" href="{{ url_for('project_monitoring', project_id=project['id']) }}">
+                        <span class="data-project">
+                            <span class="data-mark {{ tone }}"></span>
+                            <span class="data-project-text">
+                                <strong>{{ project['name'] }}</strong>
+                                <small>{{ icon('location', 11) }} {{ project['location'] }}</small>
+                            </span>
+                        </span>
+                        <span class="data-status">{{ status_badge(project['status']) }}</span>
+                        <span class="data-progress">
+                            {{ progress_bar(progress, 'auto') }}
+                            <span class="data-pct">{{ progress }}%</span>
+                        </span>
+                        <span class="data-action">{{ icon('chevron-right', 16) }}</span>
+                    </a>
+                {% endfor %}
+            </div>
+        </article>
+
+        <div class="flow">
+            <article class="card">
+                <div class="card-head">
+                    <div>
+                        <h3>Quick actions</h3>
+                        <p>Jump straight to the tools you use most.</p>
+                    </div>
+                </div>
+
+                <div class="action-grid">
+                    <a class="action-tile" href="{{ url_for('upload') }}">
+                        <span class="action-icon">{{ icon('upload', 15) }}</span>
+                        <span>
+                            <strong>Upload media</strong>
+                            <small>Site photos and videos</small>
+                        </span>
+                    </a>
+
+                    <a class="action-tile" href="{{ url_for('ai_analysis') }}">
+                        <span class="action-icon">{{ icon('ai', 15) }}</span>
+                        <span>
+                            <strong>AI analysis</strong>
+                            <small>Run object detection</small>
+                        </span>
+                    </a>
+
+                    <a class="action-tile" href="{{ url_for('media_gallery') }}">
+                        <span class="action-icon">{{ icon('media', 15) }}</span>
+                        <span>
+                            <strong>Media gallery</strong>
+                            <small>Browse uploads</small>
+                        </span>
+                    </a>
+
+                    <a class="action-tile" href="{{ url_for('reports') }}">
+                        <span class="action-icon">{{ icon('reports', 15) }}</span>
+                        <span>
+                            <strong>Reports</strong>
+                            <small>Print or export</small>
+                        </span>
+                    </a>
+                </div>
+            </article>
+
+            <article class="card">
+                <div class="card-head">
+                    <div>
+                        <h3>Alert policy</h3>
+                        <p>Status is derived from recorded progress.</p>
+                    </div>
+                </div>
+
+                <div class="threshold-list">
+                    <div class="threshold-row">
+                        <span class="threshold-dot is-success"></span>
+                        <span class="threshold-copy">
+                            <strong>On track</strong>
+                            <small>Healthy delivery</small>
+                        </span>
+                        <span class="threshold-range">70–100%</span>
+                    </div>
+                    <div class="threshold-row">
+                        <span class="threshold-dot is-warning"></span>
+                        <span class="threshold-copy">
+                            <strong>At risk</strong>
+                            <small>Review soon</small>
+                        </span>
+                        <span class="threshold-range">40–69%</span>
+                    </div>
+                    <div class="threshold-row">
+                        <span class="threshold-dot is-danger"></span>
+                        <span class="threshold-copy">
+                            <strong>Delayed</strong>
+                            <small>Action required</small>
+                        </span>
+                        <span class="threshold-range">0–39%</span>
+                    </div>
+                </div>
+
+                <a class="link mt-2" href="{{ url_for('alerts') }}">
+                    Open the alert centre {{ icon('arrow-right', 13) }}
+                </a>
+            </article>
+        </div>
+    </div>
+</section>
+
+{% else %}
+
+<section class="section">
+    <div class="empty-state">
+        <div class="empty-icon">{{ icon('projects', 26) }}</div>
+        <h3>Build your first monitoring workspace</h3>
+        <p>
+            Create a project, then upload site photos or videos to start tracking
+            construction progress and AI-assisted activity insights.
+        </p>
+        <div class="btn-row">
+            <a class="btn" href="{{ url_for('projects_page') }}">
+                {{ icon('plus', 16) }} Create project
+            </a>
+            <a class="btn btn-ghost" href="{{ url_for('upload') }}">
+                {{ icon('upload', 16) }} Upload media
+            </a>
+        </div>
+    </div>
+</section>
+
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+{% if total_projects %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    if (typeof Chart === "undefined") return;
+
+    Chart.defaults.font.family = '"Inter", "Segoe UI", sans-serif';
+    Chart.defaults.font.size = 11.5;
+    Chart.defaults.color = "#64748b";
+
+    var statusCanvas = document.getElementById("statusChart");
+    var progressCanvas = document.getElementById("progressChart");
+
+    var statusColors = {
+        "On Track": "#0d9488",
+        "At Risk": "#f59e0b",
+        "Delayed": "#ef4444"
+    };
+
+    if (statusCanvas) {
+        var statusData = [
+            {{ on_track|default(0)|tojson }},
+            {{ at_risk|default(0)|tojson }},
+            {{ delayed|default(0)|tojson }}
+        ];
+
+        new Chart(statusCanvas, {
+            type: "doughnut",
+            data: {
+                labels: ["On Track", "At Risk", "Delayed"],
+                datasets: [{
+                    data: statusData,
+                    backgroundColor: ["#0d9488", "#f59e0b", "#ef4444"],
+                    hoverBackgroundColor: ["#0f766e", "#d97706", "#dc2626"],
+                    borderWidth: 0,
+                    hoverOffset: 8,
+                    spacing: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: "72%",
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        backgroundColor: "#0f172a",
+                        padding: 11,
+                        cornerRadius: 9,
+                        displayColors: true,
+                        callbacks: {
+                            label: function (context) {
+                                var total = context.dataset.data.reduce(function (a, b) { return a + b; }, 0);
+                                var value = context.parsed || 0;
+                                var pct = total ? Math.round((value / total) * 100) : 0;
+                                return " " + context.label + ": " + value + " (" + pct + "%)";
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    if (progressCanvas) {
+        var projectNames = [
+            {% for project in projects %}
+                {{ project["name"]|tojson }}{% if not loop.last %},{% endif %}
+            {% endfor %}
+        ];
+
+        var projectProgress = [
+            {% for project in projects %}
+                {{ [[project["progress"]|default(0)|int, 0]|max, 100]|min }}{% if not loop.last %},{% endif %}
+            {% endfor %}
+        ];
+
+        var projectStatuses = [
+            {% for project in projects %}
+                {{ project["status"]|tojson }}{% if not loop.last %},{% endif %}
+            {% endfor %}
+        ];
+
+        var barColors = projectStatuses.map(function (status) {
+            return statusColors[status] || "#94a3b8";
+        });
+
+        new Chart(progressCanvas, {
+            type: "bar",
+            data: {
+                labels: projectNames,
+                datasets: [{
+                    label: "Progress",
+                    data: projectProgress,
+                    backgroundColor: barColors,
+                    hoverBackgroundColor: barColors,
+                    borderRadius: 6,
+                    borderSkipped: false,
+                    maxBarThickness: 26
+                }]
+            },
+            options: {
+                indexAxis: "y",
+                responsive: true,
+                maintainAspectRatio: false,
+                layout: { padding: { right: 12, left: 2 } },
+                scales: {
+                    x: {
+                        beginAtZero: true,
+                        max: 100,
+                        grid: { color: "#eef2f7", drawTicks: false },
+                        border: { display: false },
+                        ticks: {
+                            padding: 6,
+                            callback: function (value) { return value + "%"; }
+                        }
+                    },
+                    y: {
+                        grid: { display: false },
+                        border: { display: false },
+                        ticks: {
+                            autoSkip: false,
+                            font: { size: 11.5, weight: "500" },
+                            color: "#334155"
+                        }
+                    }
+                },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        backgroundColor: "#0f172a",
+                        padding: 11,
+                        cornerRadius: 9,
+                        callbacks: {
+                            label: function (context) {
+                                var index = context.dataIndex;
+                                var status = projectStatuses[index] || "Unknown";
+                                return " " + context.parsed.x + "% complete · " + status;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+});
+</script>
+{% endif %}
+{% endblock %}

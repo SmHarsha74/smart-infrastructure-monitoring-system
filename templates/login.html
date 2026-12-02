@@ -1,0 +1,106 @@
+{% from "macros.html" import icon %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#08111f">
+    <title>Sign in · SmartInfra Monitor</title>
+
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+
+<body class="auth-body">
+<div class="auth-container">
+
+    <aside class="auth-aside">
+        <div class="auth-logo">
+            <span class="brand-mark">{{ icon('building', 22) }}</span>
+            <span class="auth-logo-text">Smart<strong>Infra</strong></span>
+        </div>
+
+        <h1>Monitor infrastructure.<br><span>Build smarter.</span></h1>
+
+        <p>
+            A modern monitoring platform for infrastructure teams — track project
+            progress, analyse construction media and keep every site visible.
+        </p>
+
+        <div class="auth-features">
+            <div class="auth-feature">{{ icon('image', 15) }} Image &amp; video monitoring</div>
+            <div class="auth-feature">{{ icon('ai', 15) }} AI-based analysis</div>
+            <div class="auth-feature">{{ icon('activity', 15) }} Progress tracking</div>
+            <div class="auth-feature">{{ icon('alerts', 15) }} Automated alerts</div>
+        </div>
+
+        <p class="auth-copyright">SmartInfra Monitor &copy; {{ current_year|default(2026) }}</p>
+    </aside>
+
+    <section class="auth-panel">
+        <h2>Welcome back</h2>
+        <p class="auth-subtitle">Sign in to open your infrastructure dashboard.</p>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="flash-stack">
+                    {% for category, message in messages %}
+                        {% set tone = category if category in ['success', 'error', 'warning', 'info'] else 'info' %}
+                        <div class="flash flash-{{ tone }}" role="status">
+                            {{ icon('check-circle' if tone == 'success' else 'info', 17) }}
+                            <div class="flash-body">{{ message }}</div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        {% if error %}
+            <div class="flash flash-error mb-2" role="alert">
+                {{ icon('alert', 17) }}
+                <div class="flash-body">{{ error }}</div>
+            </div>
+        {% endif %}
+
+        <form action="{{ url_for('login') }}" method="POST" class="auth-form">
+            <div class="field">
+                <label for="email">Gmail address</label>
+                <input type="email" id="email" name="gmail"
+                       placeholder="you@gmail.com"
+                       value="{{ request.form.get('gmail', '') }}"
+                       autocomplete="email" required>
+            </div>
+
+            <div class="field">
+                <label for="password">Password</label>
+                <div class="password-wrap">
+                    <input type="password" id="password" name="password"
+                           placeholder="Enter your password"
+                           autocomplete="current-password" required>
+                    <button type="button" class="toggle-password"
+                            data-toggle-password="password"
+                            aria-label="Show password">Show</button>
+                </div>
+            </div>
+
+            <button type="submit" class="auth-button">Sign in</button>
+        </form>
+
+        <p class="auth-alt">
+            Don't have an account?
+            <a href="{{ url_for('register') }}">Create an account</a>
+        </p>
+
+        <div class="auth-security">
+            {{ icon('shield', 14) }}
+            Your session is protected with hashed password authentication.
+        </div>
+    </section>
+</div>
+
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,117 @@
+{% from "macros.html" import icon %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#08111f">
+    <title>Create account · SmartInfra Monitor</title>
+
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+
+<body class="auth-body">
+<div class="auth-container">
+
+    <aside class="auth-aside">
+        <div class="auth-logo">
+            <span class="brand-mark">{{ icon('building', 22) }}</span>
+            <span class="auth-logo-text">Smart<strong>Infra</strong></span>
+        </div>
+
+        <h1>Create your<br><span>workspace.</span></h1>
+
+        <p>
+            Join SmartInfra Monitor to manage infrastructure projects with
+            intelligent monitoring, media analysis and automated health signals.
+        </p>
+
+        <div class="auth-features">
+            <div class="auth-feature">{{ icon('check', 15) }} Real-time project monitoring</div>
+            <div class="auth-feature">{{ icon('check', 15) }} Image &amp; video analysis</div>
+            <div class="auth-feature">{{ icon('check', 15) }} AI infrastructure insights</div>
+            <div class="auth-feature">{{ icon('check', 15) }} Progress tracking</div>
+            <div class="auth-feature">{{ icon('check', 15) }} Automated alerts</div>
+            <div class="auth-feature">{{ icon('check', 15) }} Printable reports</div>
+        </div>
+
+        <p class="auth-copyright">SmartInfra Monitor &copy; {{ current_year|default(2026) }}</p>
+    </aside>
+
+    <section class="auth-panel">
+        <h2>Create account</h2>
+        <p class="auth-subtitle">Enter your details to get started.</p>
+
+        {% if error %}
+            <div class="flash flash-error mb-2" role="alert">
+                {{ icon('alert', 17) }}
+                <div class="flash-body">{{ error }}</div>
+            </div>
+        {% endif %}
+
+        {% if success %}
+            <div class="flash flash-success mb-2" role="status">
+                {{ icon('check-circle', 17) }}
+                <div class="flash-body">{{ success }}</div>
+            </div>
+        {% endif %}
+
+        <form action="{{ url_for('register') }}" method="POST" class="auth-form">
+            <div class="field">
+                <label for="name">Full name</label>
+                <input type="text" id="name" name="name"
+                       placeholder="Jane Doe" maxlength="100"
+                       value="{{ request.form.get('name', '') }}"
+                       autocomplete="name" required>
+            </div>
+
+            <div class="field">
+                <label for="email">Gmail address</label>
+                <input type="email" id="email" name="email"
+                       placeholder="you@gmail.com"
+                       value="{{ request.form.get('email', '') }}"
+                       autocomplete="email" required>
+                <span class="field-help">A valid @gmail.com address is required.</span>
+            </div>
+
+            <div class="field">
+                <label for="password">Password</label>
+                <div class="password-wrap">
+                    <input type="password" id="password" name="password"
+                           placeholder="At least 6 characters"
+                           minlength="6" autocomplete="new-password" required>
+                    <button type="button" class="toggle-password"
+                            data-toggle-password="password"
+                            aria-label="Show password">Show</button>
+                </div>
+            </div>
+
+            <div class="field">
+                <label for="confirm_password">Confirm password</label>
+                <div class="password-wrap">
+                    <input type="password" id="confirm_password" name="confirm_password"
+                           placeholder="Re-enter your password"
+                           minlength="6" autocomplete="new-password" required>
+                    <button type="button" class="toggle-password"
+                            data-toggle-password="confirm_password"
+                            aria-label="Show confirmation password">Show</button>
+                </div>
+            </div>
+
+            <button type="submit" class="auth-button">Create account</button>
+        </form>
+
+        <p class="auth-alt">
+            Already have an account?
+            <a href="{{ url_for('login') }}">Sign in</a>
+        </p>
+    </section>
+</div>
+
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

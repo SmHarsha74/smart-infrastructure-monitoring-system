@@ -1,0 +1,365 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, status_badge, progress_bar %}
+
+{% block title %}AI analysis{% endblock %}
+{% block page_title %}AI analysis{% endblock %}
+{% block page_subtitle %}Object detection and activity insights from site media{% endblock %}
+
+{% block content %}
+
+<div class="page-head">
+    <div>
+        <h2>Analyse a project</h2>
+        <p>
+            Re-run detection across every file linked to a project. Results are an
+            AI estimate of visible activity — not verified completion.
+        </p>
+    </div>
+
+    <div class="page-head-actions">
+        <a class="btn btn-ghost" href="{{ url_for('upload') }}">
+            {{ icon('upload', 16) }} Upload media
+        </a>
+    </div>
+</div>
+
+<div class="grid grid-main-aside mb-3">
+    <section class="card card-lg">
+        <div class="card-head">
+            <div>
+                <h3>Select a project to analyse</h3>
+                <p>All linked images and videos will be processed.</p>
+            </div>
+            <span class="stat-icon">{{ icon('ai', 18) }}</span>
+        </div>
+
+        {% if not projects %}
+            <div class="notice notice-neutral mb-2">
+                {{ icon('info', 17) }}
+                <span>You need at least one project before running an analysis.</span>
+            </div>
+            <a class="btn" href="{{ url_for('projects_page') }}">
+                {{ icon('plus', 16) }} Create a project
+            </a>
+        {% else %}
+            <form action="{{ url_for('run_ai_analysis') }}" method="POST"
+                  data-busy-label="Analysing…">
+                <div class="field">
+                    <label for="project">Infrastructure project</label>
+                    <select id="project" name="project_id" required>
+                        <option value="">Choose a project…</option>
+                        {% for project in projects %}
+                            <option value="{{ project.id }}"
+                                {% if selected_project and selected_project.id|string == project.id|string %}selected{% endif %}>
+                                {{ project.name }} — {{ project.location }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-lg">
+                        {{ icon('sparkle', 17) }} Start AI analysis
+                    </button>
+                    <span class="small muted">Videos can take longer than images.</span>
+                </div>
+            </form>
+        {% endif %}
+    </section>
+
+    <aside class="card">
+        <div class="card-head">
+            <div>
+                <h3>What you will see</h3>
+                <p>Each run produces per-file detail.</p>
+            </div>
+        </div>
+
+        <div class="list">
+            <div class="list-row">
+                <div class="list-row-main">
+                    <div class="list-row-title">Detected objects</div>
+                    <div class="list-row-sub">Class names and detector confidence.</div>
+                </div>
+                <span class="badge badge-brand">Images</span>
+            </div>
+
+            <div class="list-row">
+                <div class="list-row-main">
+                    <div class="list-row-title">Tracked counts</div>
+                    <div class="list-row-sub">Object totals across processed frames.</div>
+                </div>
+                <span class="badge badge-info">Videos</span>
+            </div>
+
+            <div class="list-row">
+                <div class="list-row-main">
+                    <div class="list-row-title">Activity score</div>
+                    <div class="list-row-sub">Average estimate across analysed files.</div>
+                </div>
+                <span class="badge badge-success">Summary</span>
+            </div>
+        </div>
+    </aside>
+</div>
+
+{% if analysis and selected_project %}
+
+    <section class="section">
+        <div class="section-head">
+            <div>
+                <h2>Results for {{ selected_project.name }}</h2>
+                <p>{{ selected_project.location }}</p>
+            </div>
+            <div class="btn-row">
+                <a class="btn btn-ghost btn-sm" href="{{ url_for('project_monitoring', project_id=selected_project.id) }}">
+                    {{ icon('activity', 14) }} Project view
+                </a>
+                {{ status_badge(analysis.status) }}
+            </div>
+        </div>
+
+        <div class="grid grid-main-aside">
+            <div class="grid grid-2">
+                <article class="card" style="display: flex; flex-direction: column; align-items: center; text-align: center;">
+                    {% set score = analysis.activity_score if analysis.activity_score is not none else 0 %}
+                    {% set gauge_color = '#0d9488' if score >= 70 else ('#f59e0b' if score >= 40 else '#ef4444') %}
+                    <div class="gauge" style="--value: {{ score }}; --gauge-color: {{ gauge_color }};">
+                        <div class="gauge-inner">
+                            <strong>{% if analysis.activity_score is none %}—{% else %}{{ score }}%{% endif %}</strong>
+                            <span>activity</span>
+                        </div>
+                    </div>
+                    <h3 class="mt-2" style="font-size: 14px;">Estimated construction activity</h3>
+                    <p class="small muted mt-1">
+                        {% if analysis.activity_score is none %}
+                            No activity score is available yet.
+                        {% else %}
+                            Average score across successfully analysed media.
+                        {% endif %}
+                    </p>
+                </article>
+
+                <article class="card">
+                    <div class="card-head">
+                        <div>
+                            <h3>Analysis summary</h3>
+                            <p>Coverage of this run.</p>
+                        </div>
+                        {{ icon('chart', 20) }}
+                    </div>
+
+                    <div class="list">
+                        <div class="list-row">
+                            <div class="list-row-main">
+                                <div class="list-row-title">Files linked</div>
+                                <div class="list-row-sub">Media attached to the project.</div>
+                            </div>
+                            <span class="list-row-value">{{ analysis.total_media }}</span>
+                        </div>
+
+                        <div class="list-row">
+                            <div class="list-row-main">
+                                <div class="list-row-title">Analysed successfully</div>
+                                <div class="list-row-sub">Files that produced a result.</div>
+                            </div>
+                            <span class="list-row-value">{{ analysis.analyzed_media }}</span>
+                        </div>
+
+                        <div class="list-row">
+                            <div class="list-row-main">
+                                <div class="list-row-title">Recorded project progress</div>
+                                <div class="list-row-sub">Saved progress, separate from AI score.</div>
+                            </div>
+                            <span class="list-row-value">{{ analysis.progress }}%</span>
+                        </div>
+                    </div>
+
+                    <div class="mt-2">
+                        {{ progress_bar(analysis.progress, 'brand') }}
+                    </div>
+                </article>
+            </div>
+
+            <article class="card">
+                <div class="card-head">
+                    <div>
+                        <h3>Recorded project status</h3>
+                        <p>Based on the saved progress value.</p>
+                    </div>
+                    {{ status_badge(analysis.status) }}
+                </div>
+
+                <div class="notice notice-neutral">
+                    {{ icon('info', 17) }}
+                    <span>
+                        AI activity scores and saved progress are different signals.
+                        Status reflects the project progress saved in the database.
+                    </span>
+                </div>
+            </article>
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="section-head">
+            <div>
+                <h2>Interpretation</h2>
+                <p>Read these results alongside a human site inspection.</p>
+            </div>
+        </div>
+
+        <div class="result-grid">
+            <article class="result-panel is-warning">
+                <h3>{{ icon('shield', 16) }} Safety monitoring</h3>
+                <p>{{ analysis.safety }}</p>
+            </article>
+
+            <article class="result-panel is-brand">
+                <h3>{{ icon('building', 16) }} Equipment &amp; object detection</h3>
+                <p>{{ analysis.equipment }}</p>
+
+                {% if object_summary %}
+                    <div class="pill-list">
+                        {% for name, count in object_summary.items()|sort %}
+                            <span class="pill">{{ name }}: {{ count }}</span>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="muted small mt-1">No objects were counted in the analysed media.</p>
+                {% endif %}
+            </article>
+
+            <article class="result-panel">
+                <h3>{{ icon('folder', 16) }} Material monitoring</h3>
+                <p>{{ analysis.materials }}</p>
+            </article>
+
+            <article class="result-panel is-danger">
+                <h3>{{ icon('info', 16) }} Analysis notes</h3>
+                <p>{{ analysis.issue }}</p>
+            </article>
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="section-head">
+            <div>
+                <h2>Per-file results</h2>
+                <p>{{ media_results|length }} file{{ '' if media_results|length == 1 else 's' }} processed in this run.</p>
+            </div>
+        </div>
+
+        {% if media_results %}
+            {% for result in media_results %}
+                <article class="media-result-item">
+                    <div class="media-result-head">
+                        <h4>
+                            {{ icon('image' if result.type == 'Image' else ('video' if result.type == 'Video' else 'folder'), 15) }}
+                            {{ result.type }} · {{ result.filename }}
+                        </h4>
+
+                        {% if result.activity is not none %}
+                            <span class="badge badge-brand">{{ result.activity }}% activity</span>
+                        {% elif result.error %}
+                            <span class="badge badge-danger">Not analysed</span>
+                        {% endif %}
+                    </div>
+
+                    {% if result.error %}
+                        <div class="flash flash-error" style="margin: 0;">
+                            {{ icon('alert', 17) }}
+                            <div class="flash-body">{{ result.error }}</div>
+                        </div>
+                    {% else %}
+
+                        {% if result.activity is not none %}
+                            <div style="margin-bottom: 14px;">
+                                {{ progress_bar(result.activity, 'brand') }}
+                            </div>
+                        {% endif %}
+
+                        {% if result.type == 'Image' %}
+                            {% if result.result_filename %}
+                                <div class="preview-block">
+                                    <img src="{{ url_for('detected_file', filename=result.result_filename) }}"
+                                         alt="AI detection result for {{ result.filename }}">
+                                </div>
+                            {% else %}
+                                <a class="link small" href="{{ url_for('uploaded_file', filename=result.filename) }}"
+                                   target="_blank" rel="noopener">
+                                    {{ icon('external', 14) }} View uploaded image
+                                </a>
+                            {% endif %}
+
+                            {% if result.objects %}
+                                <p class="small muted mt-2 mb-1">Detected objects and confidence</p>
+                                <div class="pill-list" style="margin-top: 0;">
+                                    {% for obj in result.objects %}
+                                        <span class="pill">
+                                            {{ obj.get('name', 'unknown') }} · {{ obj.get('confidence', 'N/A') }}%
+                                        </span>
+                                    {% endfor %}
+                                </div>
+                            {% else %}
+                                <p class="muted small mt-2">No objects were returned by the detector.</p>
+                            {% endif %}
+
+                        {% elif result.type == 'Video' %}
+                            <div class="grid grid-2">
+                                <div>
+                                    {% if result.object_counts %}
+                                        <p class="small muted mb-1">Tracked object counts</p>
+                                        <div class="pill-list" style="margin-top: 0;">
+                                            {% for name, count in result.object_counts.items()|sort %}
+                                                <span class="pill">{{ name }}: {{ count }}</span>
+                                            {% endfor %}
+                                        </div>
+                                    {% else %}
+                                        <p class="muted small">No object counts were returned.</p>
+                                    {% endif %}
+
+                                    {% if result.frames is not none %}
+                                        <p class="small muted mt-2 mb-0">
+                                            {{ icon('video', 13) }} {{ result.frames }} frames processed
+                                        </p>
+                                    {% endif %}
+                                </div>
+
+                                <div>
+                                    {% if result.result_filename %}
+                                        <div class="preview-block" style="margin-top: 0;">
+                                            <video controls preload="metadata">
+                                                <source src="{{ url_for('tracked_file', filename=result.result_filename) }}"
+                                                        type="video/mp4">
+                                                Your browser does not support video playback.
+                                            </video>
+                                        </div>
+                                    {% else %}
+                                        <a class="link small" href="{{ url_for('uploaded_file', filename=result.filename) }}"
+                                           target="_blank" rel="noopener">
+                                            {{ icon('external', 14) }} Open original video
+                                        </a>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        {% endif %}
+
+                    {% endif %}
+                </article>
+            {% endfor %}
+        {% else %}
+            <div class="empty-state">
+                <div class="empty-icon">{{ icon('media', 26) }}</div>
+                <h3>No media to analyse</h3>
+                <p>Upload an image or video for this project, then run the analysis again.</p>
+                <a class="btn" href="{{ url_for('upload') }}">
+                    {{ icon('upload', 16) }} Upload media
+                </a>
+            </div>
+        {% endif %}
+    </section>
+
+{% endif %}
+
+{% endblock %}

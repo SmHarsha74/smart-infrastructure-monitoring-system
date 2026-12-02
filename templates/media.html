@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon %}
+
+{% block title %}Media gallery{% endblock %}
+{% block page_title %}Media gallery{% endblock %}
+{% block page_subtitle %}Browse and manage every site capture{% endblock %}
+
+{% block content %}
+
+{% set image_count = media_files|selectattr('file_type', 'equalto', 'image')|list|length %}
+{% set video_count = media_files|selectattr('file_type', 'equalto', 'video')|list|length %}
+
+<div class="page-head">
+    <div>
+        <h2>Your media library</h2>
+        <p>Search past uploads, filter by project, or open a capture full size.</p>
+    </div>
+
+    <div class="page-head-actions">
+        <a class="btn" href="{{ url_for('upload') }}">
+            {{ icon('plus', 16) }} Upload media
+        </a>
+    </div>
+</div>
+
+<section class="stat-grid cols-3">
+    <div class="stat-card">
+        <div class="stat-card-top">
+            <span class="stat-label">Total media</span>
+            <span class="stat-icon is-info">{{ icon('media', 18) }}</span>
+        </div>
+        <div class="stat-number">{{ media_files|length }}</div>
+        <p class="stat-foot">Files across your projects</p>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-card-top">
+            <span class="stat-label">Images</span>
+            <span class="stat-icon">{{ icon('image', 18) }}</span>
+        </div>
+        <div class="stat-number">{{ image_count }}</div>
+        <p class="stat-foot">Site photos captured</p>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-card-top">
+            <span class="stat-label">Videos</span>
+            <span class="stat-icon is-warning">{{ icon('video', 18) }}</span>
+        </div>
+        <div class="stat-number">{{ video_count }}</div>
+        <p class="stat-foot">Recorded site walk-throughs</p>
+    </div>
+</section>
+
+<section class="card card-tight mb-3">
+    <form action="{{ url_for('media_gallery') }}" method="GET" id="projectFilterForm">
+        <div class="toolbar" style="margin-bottom: 0;">
+            <div class="search-input">
+                {{ icon('search', 16) }}
+                <input type="search" id="mediaSearch"
+                       placeholder="Search filename or project…"
+                       autocomplete="off" aria-label="Search media">
+            </div>
+
+            <select name="project_id" id="projectFilter" aria-label="Filter by project">
+                <option value="">All projects</option>
+                {% for project in projects %}
+                    <option value="{{ project['id'] }}"
+                        {% if selected_project|string == project['id']|string %}selected{% endif %}>
+                        {{ project['name'] }}
+                    </option>
+                {% endfor %}
+            </select>
+
+            <select id="typeFilter" aria-label="Filter by media type">
+                <option value="all">All types</option>
+                <option value="image">Images</option>
+                <option value="video">Videos</option>
+            </select>
+
+            <button type="button" class="btn btn-ghost btn-sm" id="clearFilters">
+                {{ icon('close', 14) }} Clear
+            </button>
+
+            <span class="chip" style="margin-left: auto;" id="resultCount">
+                {{ media_files|length }} item{{ '' if media_files|length == 1 else 's' }}
+            </span>
+        </div>
+    </form>
+</section>
+
+<div class="media-grid">
+    {% for media in media_files %}
+        {% set display_name = media['display_name']|default(media['original_filename']) %}
+        <article class="media-card"
+                 data-media-card
+                 data-type="{{ media['file_type']|lower }}"
+                 data-search="{{ (display_name ~ ' ' ~ media['project_name'])|lower }}">
+
+            <div class="media-preview">
+                <span class="media-type">
+                    {{ icon('image' if media['file_type'] == 'image' else 'video', 12) }}
+                    {{ media['file_type']|upper }}
+                </span>
+
+                {% if media['file_type'] == 'image' %}
+                    <a href="{{ url_for('uploaded_file', filename=media['filename']) }}"
+                       target="_blank" rel="noopener noreferrer"
+                       aria-label="Open {{ display_name }}">
+                        <img src="{{ url_for('uploaded_file', filename=media['filename']) }}"
+                             alt="{{ display_name }}" loading="lazy">
+                    </a>
+                {% elif media['file_type'] == 'video' %}
+                    <video controls preload="metadata">
+                        <source src="{{ url_for('uploaded_file', filename=media['filename']) }}">
+                        Your browser does not support video playback.
+                    </video>
+                {% else %}
+                    <div class="stat-icon">{{ icon('folder', 22) }}</div>
+                {% endif %}
+            </div>
+
+            <div class="media-info">
+                <h3 title="{{ media['filename'] }}">{{ display_name }}</h3>
+
+                <div class="media-meta">
+                    <span>
+                        {{ icon('folder', 13) }}
+                        <a class="project-link" href="{{ url_for('project_monitoring', project_id=media['project_id']) }}">
+                            {{ media['project_name'] }}
+                        </a>
+                    </span>
+                    <span>{{ icon('calendar', 13) }} {{ media['uploaded_at']|datefmt(true) }}</span>
+                </div>
+
+                <div class="media-actions">
+                    <a class="btn btn-sm"
+                       href="{{ url_for('uploaded_file', filename=media['filename']) }}"
+                       target="_blank" rel="noopener noreferrer">
+                        {{ icon('external', 14) }} Open
+                    </a>
+
+                    <form action="{{ url_for('delete_media_route', media_id=media['id']) }}"
+                          method="POST"
+                          {% if user_settings.confirm_delete %}data-confirm="Delete this media file? This cannot be undone."{% endif %}>
+                        <button type="submit" class="btn btn-danger-soft btn-sm">
+                            {{ icon('trash', 14) }}
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </article>
+    {% endfor %}
+
+    {% if media_files %}
+        <div class="empty-state" id="noResults" style="display: none;">
+            <div class="empty-icon">{{ icon('search', 24) }}</div>
+            <h3>No matching media</h3>
+            <p>Try another filename, project name or media type.</p>
+        </div>
+    {% else %}
+        <div class="empty-state">
+            <div class="empty-icon">{{ icon('media', 26) }}</div>
+            <h3>No media found</h3>
+            <p>
+                No images or videos are linked to this selection yet.
+                Upload a site capture to get started.
+            </p>
+            <a class="btn" href="{{ url_for('upload') }}">
+                {{ icon('upload', 16) }} Upload your first media
+            </a>
+        </div>
+    {% endif %}
+</div>
+
+{% endblock %}

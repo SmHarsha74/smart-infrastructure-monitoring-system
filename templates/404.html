@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon %}
+
+{% block title %}Page not found{% endblock %}
+{% block page_title %}Page not found{% endblock %}
+{% block page_subtitle %}The requested page does not exist{% endblock %}
+
+{% block content %}
+<div class="empty-state" style="padding: 80px 24px;">
+    <div class="empty-icon">{{ icon('search', 28) }}</div>
+    <h3>404 · Page not found</h3>
+    <p>The page you are looking for may have moved, or the link may be incorrect.</p>
+    <div class="btn-row">
+        <a class="btn" href="{{ url_for('dashboard') }}">{{ icon('dashboard', 16) }} Back to dashboard</a>
+        <a class="btn btn-ghost" href="{{ url_for('projects_page') }}">{{ icon('projects', 16) }} View projects</a>
+    </div>
+</div>
+{% endblock %}

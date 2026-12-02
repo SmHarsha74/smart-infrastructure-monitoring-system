@@ -1,0 +1,342 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, status_badge, progress_bar %}
+
+{% block title %}Alerts{% endblock %}
+{% block page_title %}Alert centre{% endblock %}
+{% block page_subtitle %}Prioritised projects that need a closer look{% endblock %}
+
+{% block content %}
+
+{% set total_alerts = alert_projects|length %}
+{% set delayed_total = delayed_projects|length %}
+{% set risk_total = risk_projects|length %}
+
+<div class="page-head">
+    <div>
+        <span class="section-eyebrow">Attention required</span>
+        <h2>Protect delivery before it slips</h2>
+        <p>
+            Projects are flagged automatically when recorded progress falls below the
+            on-track threshold. Use the priority queue to review blockers, upload a site
+            update, and keep status current.
+        </p>
+    </div>
+
+    <div class="page-head-actions">
+        <a class="btn btn-ghost" href="{{ url_for('projects_page') }}">
+            {{ icon('projects', 16) }} All projects
+        </a>
+        <a class="btn" href="{{ url_for('reports') }}">
+            {{ icon('reports', 16) }} Reports
+        </a>
+    </div>
+</div>
+
+<section class="stat-grid kpi-grid">
+    <article class="stat-card">
+        <div class="stat-card-top">
+            <span class="stat-label">Open alerts</span>
+            <span class="stat-icon is-warning">{{ icon('bell', 18) }}</span>
+        </div>
+        <div class="stat-value-row">
+            <span class="stat-number is-warning">{{ total_alerts }}</span>
+            {% if total_projects %}
+                <span class="stat-trend">{{ ((total_alerts * 100 / total_projects)|round|int) }}% of portfolio</span>
+            {% endif %}
+        </div>
+        <p class="stat-foot">{{ total_alerts }} project{{ '' if total_alerts == 1 else 's' }} currently flagged</p>
+    </article>
+
+    <article class="stat-card">
+        <div class="stat-card-top">
+            <span class="stat-label">Delayed</span>
+            <span class="stat-icon is-danger">{{ icon('clock', 18) }}</span>
+        </div>
+        <div class="stat-value-row">
+            <span class="stat-number is-danger">{{ delayed_total }}</span>
+            {% if total_alerts %}
+                <span class="stat-trend is-danger">{{ ((delayed_total * 100 / total_alerts)|round|int) }}%</span>
+            {% endif %}
+        </div>
+        <p class="stat-foot">Below 40% recorded progress</p>
+    </article>
+
+    <article class="stat-card">
+        <div class="stat-card-top">
+            <span class="stat-label">At risk</span>
+            <span class="stat-icon is-warning">{{ icon('alert', 18) }}</span>
+        </div>
+        <div class="stat-value-row">
+            <span class="stat-number is-warning">{{ risk_total }}</span>
+            {% if total_alerts %}
+                <span class="stat-trend is-warning">{{ ((risk_total * 100 / total_alerts)|round|int) }}%</span>
+            {% endif %}
+        </div>
+        <p class="stat-foot">Between 40% and 69% progress</p>
+    </article>
+
+    <article class="stat-card">
+        <div class="stat-card-top">
+            <span class="stat-label">On track</span>
+            <span class="stat-icon is-success">{{ icon('check-circle', 18) }}</span>
+        </div>
+        <div class="stat-value-row">
+            <span class="stat-number is-success">{{ on_track_count }}</span>
+            <span class="chip">Avg {{ avg_progress }}%</span>
+        </div>
+        <p class="stat-foot">Projects at 70% progress or above</p>
+    </article>
+</section>
+
+<div class="alert-layout">
+    <section class="section alert-main">
+        {% if total_alerts %}
+            <div class="section-head">
+                <div>
+                    <h2>Flagged projects</h2>
+                    <p>Ordered by severity and lowest recorded progress.</p>
+                </div>
+            </div>
+
+            <div class="alert-toolbar">
+                <div class="search-input">
+                    {{ icon('search', 16) }}
+                    <input type="search" id="alertSearch" autocomplete="off"
+                           aria-label="Search alerts"
+                           placeholder="Search projects…">
+                </div>
+
+                <div class="segmented" id="alertSeverityFilter" role="group" aria-label="Filter alerts by severity">
+                    <button type="button" class="is-active" data-severity="all" aria-pressed="true">
+                        All <span>{{ total_alerts }}</span>
+                    </button>
+                    <button type="button" data-severity="Delayed" aria-pressed="false">
+                        Delayed <span>{{ delayed_total }}</span>
+                    </button>
+                    <button type="button" data-severity="At Risk" aria-pressed="false">
+                        At risk <span>{{ risk_total }}</span>
+                    </button>
+                </div>
+
+                <div class="toolbar-select">
+                    <label class="sr-only" for="alertSort">Sort alerts</label>
+                    <select id="alertSort">
+                        <option value="priority">Sort: Severity</option>
+                        <option value="progress">Sort: Lowest progress</option>
+                        <option value="name">Sort: Project name</option>
+                    </select>
+                </div>
+
+                <span class="toolbar-count" id="alertVisibleCount" role="status" aria-live="polite">
+                    {{ total_alerts }} alert{{ '' if total_alerts == 1 else 's' }}
+                </span>
+            </div>
+
+            <div class="alert-list" id="alertList">
+                {% for project in delayed_projects|sort(attribute='progress') + risk_projects|sort(attribute='progress') %}
+                    {% set progress = [[project['progress']|default(0)|int, 0]|max, 100]|min %}
+                    {% set is_delayed = project['status'] == 'Delayed' %}
+                    {% set gap = [70 - progress, 0]|max %}
+                    <article class="alert-card {{ 'is-danger' if is_delayed else 'is-warning' }}"
+                             data-alert-card
+                             data-severity="{{ project['status'] }}"
+                             data-progress="{{ progress }}"
+                             data-priority="{{ (1000 - progress) if is_delayed else (500 - progress) }}"
+                             data-name="{{ project['name']|lower }}"
+                             data-search="{{ (project['name'] ~ ' ' ~ project['location'] ~ ' ' ~ project['status'])|lower }}">
+
+                        <div class="alert-rail">
+                            <span class="alert-rail-icon">
+                                {{ icon('clock' if is_delayed else 'alert', 16) }}
+                            </span>
+                            <span class="alert-rail-line"></span>
+                        </div>
+
+                        <div class="alert-card-main">
+                            <div class="alert-card-head">
+                                <div class="alert-title">
+                                    <h3>{{ project['name'] }}</h3>
+                                    <p>{{ icon('location', 12) }} {{ project['location'] }}</p>
+                                </div>
+                                <div class="alert-head-right">
+                                    {{ status_badge(project['status']) }}
+                                    <span class="priority-flag {{ 'is-danger' if is_delayed else 'is-warning' }}"
+                                          title="{{ 'Priority 1 — delayed' if is_delayed else 'Priority 2 — at risk' }}">
+                                        {{ 'P1' if is_delayed else 'P2' }}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div class="alert-progress">
+                                {{ progress_bar(progress, 'auto', true, false, true) }}
+                                <div class="alert-progress-meta">
+                                    <span>Recorded progress <strong>{{ progress }}%</strong></span>
+                                    <span>{{ gap }} pt{{ '' if gap == 1 else 's' }} to on track</span>
+                                </div>
+                            </div>
+
+                            <div class="alert-card-note">
+                                <span class="alert-note-icon">{{ icon('info', 14) }}</span>
+                                <p>
+                                    {% if is_delayed %}
+                                        Progress is below 40%. Confirm whether the site is blocked,
+                                        then capture a fresh update so the status reflects the current site.
+                                    {% else %}
+                                        Progress is between 40% and 69%. Review recent activity and
+                                        clear any near-term risks before the project slips.
+                                    {% endif %}
+                                </p>
+                            </div>
+
+                            <div class="alert-card-actions">
+                                <a class="btn btn-sm" href="{{ url_for('project_monitoring', project_id=project['id']) }}">
+                                    {{ icon('activity', 14) }} Review project
+                                </a>
+                                <a class="btn btn-ghost btn-sm" href="{{ url_for('upload', project_id=project['id']) }}">
+                                    {{ icon('upload', 14) }} Upload update
+                                </a>
+                                {% set created = project['created_at']|default('') %}
+                                <span class="alert-card-ref">
+                                    {% if created %}Added {{ created|datefmt }}{% else %}Project #{{ project['id'] }}{% endif %}
+                                </span>
+                            </div>
+                        </div>
+                    </article>
+                {% endfor %}
+            </div>
+
+            <div class="empty-state alert-no-results" id="alertNoResults" style="display: none;">
+                <div class="empty-icon">{{ icon('search', 24) }}</div>
+                <h3>No matching alerts</h3>
+                <p>Try a different search term or severity filter.</p>
+            </div>
+        {% else %}
+            <div class="empty-state">
+                <div class="empty-icon" style="background: var(--success-soft); color: var(--success);">
+                    {{ icon('check-circle', 26) }}
+                </div>
+                <h3>No open alerts</h3>
+                <p>
+                    Every project is currently on track. Metrics update whenever progress is
+                    recorded through uploads or project settings.
+                </p>
+                <div class="btn-row">
+                    <a class="btn" href="{{ url_for('projects_page') }}">
+                        {{ icon('projects', 16) }} View projects
+                    </a>
+                    <a class="btn btn-ghost" href="{{ url_for('upload') }}">
+                        {{ icon('upload', 16) }} Upload media
+                    </a>
+                </div>
+            </div>
+        {% endif %}
+    </section>
+
+    <aside class="alert-aside">
+        <article class="card">
+            <div class="card-head">
+                <div>
+                    <h3>Portfolio pressure</h3>
+                    <p>Share of projects currently flagged.</p>
+                </div>
+                <span class="stat-icon {% if delayed_total %}is-danger{% elif risk_total %}is-warning{% else %}is-success{% endif %}"
+                      style="width: 34px; height: 34px;">
+                    {{ icon('shield' if not total_alerts else 'alerts', 16) }}
+                </span>
+            </div>
+
+            <div class="severity-meter" aria-hidden="true">
+                {% if total_projects %}
+                    <span class="is-danger" style="width: {{ (delayed_total * 100 / total_projects)|round(1) }}%"></span>
+                    <span class="is-warning" style="width: {{ (risk_total * 100 / total_projects)|round(1) }}%"></span>
+                    <span class="is-success" style="width: {{ (on_track_count * 100 / total_projects)|round(1) }}%"></span>
+                {% else %}
+                    <span class="is-empty" style="width: 100%"></span>
+                {% endif %}
+            </div>
+
+            <div class="severity-legend">
+                <span><span class="distribution-dot is-danger"></span>Delayed <strong>{{ delayed_total }}</strong></span>
+                <span><span class="distribution-dot is-warning"></span>At risk <strong>{{ risk_total }}</strong></span>
+                <span><span class="distribution-dot is-success"></span>On track <strong>{{ on_track_count }}</strong></span>
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="mini-metric">
+                <span>Average completion</span>
+                <strong>{{ avg_progress }}%</strong>
+            </div>
+            <div class="progress mt-1">
+                <div class="progress-bar is-brand" style="width: {{ avg_progress }}%;"></div>
+            </div>
+        </article>
+
+        <article class="card">
+            <div class="card-head">
+                <div>
+                    <h3>Alert policy</h3>
+                    <p>Thresholds applied to saved progress.</p>
+                </div>
+            </div>
+
+            <div class="threshold-list">
+                <div class="threshold-row">
+                    <span class="threshold-dot is-success"></span>
+                    <span class="threshold-copy">
+                        <strong>On track</strong>
+                        <small>Healthy delivery</small>
+                    </span>
+                    <span class="threshold-range">70–100%</span>
+                </div>
+                <div class="threshold-row">
+                    <span class="threshold-dot is-warning"></span>
+                    <span class="threshold-copy">
+                        <strong>At risk</strong>
+                        <small>Review soon</small>
+                    </span>
+                    <span class="threshold-range">40–69%</span>
+                </div>
+                <div class="threshold-row">
+                    <span class="threshold-dot is-danger"></span>
+                    <span class="threshold-copy">
+                        <strong>Delayed</strong>
+                        <small>Action required</small>
+                    </span>
+                    <span class="threshold-range">0–39%</span>
+                </div>
+            </div>
+
+            <div class="notice notice-neutral mt-2">
+                {{ icon('info', 15) }}
+                <span>Markers on each progress bar show the 40% and 70% thresholds.</span>
+            </div>
+        </article>
+
+        <article class="card">
+            <div class="card-head">
+                <div>
+                    <h3>Response playbook</h3>
+                    <p>Keep alerts meaningful.</p>
+                </div>
+            </div>
+
+            <ol class="playbook">
+                <li>
+                    <span class="playbook-step">1</span>
+                    <span><strong>Review the site</strong><small>Confirm blockers and current activity.</small></span>
+                </li>
+                <li>
+                    <span class="playbook-step">2</span>
+                    <span><strong>Upload fresh media</strong><small>AI analysis refreshes recorded progress.</small></span>
+                </li>
+                <li>
+                    <span class="playbook-step">3</span>
+                    <span><strong>Re-check the status</strong><small>The alert clears automatically at 70%.</small></span>
+                </li>
+            </ol>
+        </article>
+    </aside>
+</div>
+
+{% endblock %}

@@ -1,0 +1,274 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, status_badge, progress_bar %}
+
+{% block title %}Projects{% endblock %}
+{% block page_title %}Projects{% endblock %}
+{% block page_subtitle %}Create and monitor your infrastructure portfolio{% endblock %}
+
+{% block content %}
+
+{% set total_count = projects|length %}
+{% set on_track_count = projects|selectattr('status', 'equalto', 'On Track')|list|length %}
+{% set at_risk_count = projects|selectattr('status', 'equalto', 'At Risk')|list|length %}
+{% set delayed_count = projects|selectattr('status', 'equalto', 'Delayed')|list|length %}
+{% set on_track_pct = ((on_track_count * 100 / total_count)|round|int) if total_count else 0 %}
+{% set at_risk_pct = ((at_risk_count * 100 / total_count)|round|int) if total_count else 0 %}
+{% set delayed_pct = ((delayed_count * 100 / total_count)|round|int) if total_count else 0 %}
+
+<div class="page-head">
+    <div>
+        <span class="section-eyebrow">Portfolio</span>
+        <h2>Project portfolio</h2>
+        <p>Each project collects its own site media, AI analysis and progress history.</p>
+    </div>
+
+    <div class="page-head-actions">
+        <a class="btn btn-ghost" href="{{ url_for('media_gallery') }}">
+            {{ icon('media', 16) }} Media gallery
+        </a>
+        <button type="button" class="btn" data-toggle="createProjectPanel"
+                aria-expanded="false" aria-controls="createProjectPanel">
+            {{ icon('plus', 16) }} Create project
+        </button>
+    </div>
+</div>
+
+{% if error %}
+    <div class="flash flash-error mb-3" role="alert">
+        {{ icon('alert', 18) }}
+        <div class="flash-body">{{ error }}</div>
+    </div>
+{% endif %}
+
+<section class="card collapse{% if error %} is-open{% endif %}" id="createProjectPanel" style="margin-bottom: 22px;">
+    <div class="card-head">
+        <div>
+            <h3>New infrastructure project</h3>
+            <p>Add the basics now — progress can be updated later through uploads or analysis.</p>
+        </div>
+        <button type="button" class="icon-btn" data-close="createProjectPanel" aria-label="Close form">
+            {{ icon('close', 16) }}
+        </button>
+    </div>
+
+    <form action="{{ url_for('create_project') }}" method="POST">
+        <div class="form-grid">
+            <div class="field">
+                <label for="name">Project name</label>
+                <input type="text" id="name" name="name"
+                       placeholder="Example: Highway Development Project"
+                       maxlength="150" required>
+            </div>
+
+            <div class="field">
+                <label for="location">Location</label>
+                <input type="text" id="location" name="location"
+                       placeholder="Example: Bengaluru, Karnataka"
+                       maxlength="150" required>
+            </div>
+
+            <div class="field field-full">
+                <label for="description">Description <span class="muted">(optional)</span></label>
+                <textarea id="description" name="description"
+                          placeholder="Scope, milestones or anything worth remembering about this site."></textarea>
+            </div>
+
+            <div class="field">
+                <label for="progress">Current progress (%)</label>
+                <input type="number" id="progress" name="progress"
+                       min="0" max="100" value="0" required>
+                <span class="field-help">0–39 is delayed, 40–69 at risk, 70+ on track.</span>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn">{{ icon('plus', 16) }} Create project</button>
+            <button type="button" class="btn btn-ghost" data-close="createProjectPanel">Cancel</button>
+        </div>
+    </form>
+</section>
+
+<section class="stat-grid kpi-grid">
+    <article class="stat-card">
+        <div class="stat-card-top">
+            <span class="stat-label">Total projects</span>
+            <span class="stat-icon is-info">{{ icon('projects', 18) }}</span>
+        </div>
+        <div class="stat-value-row">
+            <span class="stat-number">{{ total_count }}</span>
+            {% if total_count %}
+                <span class="stat-trend">Avg {{ avg_progress }}%</span>
+            {% endif %}
+        </div>
+        <div class="stat-split" aria-hidden="true">
+            {% if total_count %}
+                <span class="is-success" style="width: {{ on_track_pct }}%"></span>
+                <span class="is-warning" style="width: {{ at_risk_pct }}%"></span>
+                <span class="is-danger" style="width: {{ delayed_pct }}%"></span>
+            {% else %}
+                <span class="is-empty" style="width: 100%"></span>
+            {% endif %}
+        </div>
+        <p class="stat-foot">Across your monitored sites</p>
+    </article>
+
+    <article class="stat-card">
+        <div class="stat-card-top">
+            <span class="stat-label">On track</span>
+            <span class="stat-icon is-success">{{ icon('check-circle', 18) }}</span>
+        </div>
+        <div class="stat-value-row">
+            <span class="stat-number is-success">{{ on_track_count }}</span>
+            <span class="stat-trend is-success">{{ on_track_pct }}%</span>
+        </div>
+        <div class="stat-meter"><span class="is-success" style="width: {{ on_track_pct }}%"></span></div>
+        <p class="stat-foot">Progressing as planned</p>
+    </article>
+
+    <article class="stat-card">
+        <div class="stat-card-top">
+            <span class="stat-label">At risk</span>
+            <span class="stat-icon is-warning">{{ icon('alert', 18) }}</span>
+        </div>
+        <div class="stat-value-row">
+            <span class="stat-number is-warning">{{ at_risk_count }}</span>
+            <span class="stat-trend is-warning">{{ at_risk_pct }}%</span>
+        </div>
+        <div class="stat-meter"><span class="is-warning" style="width: {{ at_risk_pct }}%"></span></div>
+        <p class="stat-foot">Needs a closer look</p>
+    </article>
+
+    <article class="stat-card">
+        <div class="stat-card-top">
+            <span class="stat-label">Delayed</span>
+            <span class="stat-icon is-danger">{{ icon('clock', 18) }}</span>
+        </div>
+        <div class="stat-value-row">
+            <span class="stat-number is-danger">{{ delayed_count }}</span>
+            <span class="stat-trend is-danger">{{ delayed_pct }}%</span>
+        </div>
+        <div class="stat-meter"><span class="is-danger" style="width: {{ delayed_pct }}%"></span></div>
+        <p class="stat-foot">Behind planned progress</p>
+    </article>
+</section>
+
+{% if projects %}
+<div class="section-head mt-3">
+    <div>
+        <h2>All projects</h2>
+        <p>Filter by status or search by project name and location.</p>
+    </div>
+</div>
+
+<div class="toolbar filter-bar">
+    <div class="search-input">
+        {{ icon('search', 16) }}
+        <input type="search" id="projectSearch" placeholder="Search by project name or location…"
+               autocomplete="off" aria-label="Search projects">
+    </div>
+
+    <select id="statusFilter" aria-label="Filter by status">
+        <option value="all">All statuses</option>
+        <option value="On Track">On track</option>
+        <option value="At Risk">At risk</option>
+        <option value="Delayed">Delayed</option>
+    </select>
+
+    <button type="button" class="btn btn-ghost btn-sm" id="clearProjectFilters">
+        {{ icon('close', 14) }} Clear
+    </button>
+
+    <span class="toolbar-count" id="projectCount" role="status" aria-live="polite">
+        {{ total_count }} item{{ '' if total_count == 1 else 's' }}
+    </span>
+</div>
+{% endif %}
+
+<div class="project-grid">
+    {% for project in projects %}
+        {% set progress = [[project['progress']|default(0)|int, 0]|max, 100]|min %}
+        {% set gap = [70 - progress, 0]|max %}
+        {% set tone = 'is-danger' if project['status'] == 'Delayed' else ('is-warning' if project['status'] == 'At Risk' else 'is-success') %}
+        {% set created = project['created_at']|default('') %}
+
+        <article class="project-card {{ tone }}"
+                 data-project-card
+                 data-type="{{ project['status'] }}"
+                 data-search="{{ project['name'] }} {{ project['location'] }} {{ project['description'] or '' }} {{ project['status'] }}">
+
+            <div class="project-card-head">
+                <h3>{{ project['name'] }}</h3>
+                {{ status_badge(project['status']) }}
+            </div>
+
+            <div class="project-meta">
+                <span>{{ icon('location', 12) }} {{ project['location'] }}</span>
+                {% if created %}
+                    <span>{{ icon('calendar', 12) }} Added {{ created|datefmt }}</span>
+                {% endif %}
+            </div>
+
+            {% if user_settings.show_project_descriptions %}
+                {% if project['description'] %}
+                    <p class="project-desc">{{ project['description'] }}</p>
+                {% else %}
+                    <p class="project-desc muted">No description added for this project yet.</p>
+                {% endif %}
+            {% endif %}
+
+            <div class="project-progress">
+                {{ progress_bar(progress, 'auto', true, false, true) }}
+                <div class="progress-meta">
+                    <span>Recorded progress</span>
+                    <strong>{{ progress }}%</strong>
+                </div>
+            </div>
+
+            <p class="project-gap {{ tone }}">
+                {{ icon('check-circle' if progress >= 70 else 'clock', 13) }}
+                {% if progress >= 70 %}
+                    Meeting the 70% on-track target
+                {% else %}
+                    {{ gap }} pt{{ '' if gap == 1 else 's' }} below the 70% on-track target
+                {% endif %}
+            </p>
+
+            <div class="project-card-actions">
+                <a class="btn btn-sm" href="{{ url_for('project_monitoring', project_id=project['id']) }}">
+                    {{ icon('activity', 14) }} Monitor
+                </a>
+                <a class="btn btn-ghost btn-sm" href="{{ url_for('media_gallery', project_id=project['id']) }}">
+                    {{ icon('media', 14) }} Media
+                </a>
+
+                <form action="{{ url_for('delete_project', project_id=project['id']) }}"
+                      method="POST"
+                      {% if user_settings.confirm_delete %}data-confirm="Delete &quot;{{ project['name'] }}&quot;? Its media records will also be removed. This cannot be undone."{% endif %}>
+                    <button type="submit" class="btn btn-danger-soft btn-sm" style="margin-left: auto;"
+                            aria-label="Delete {{ project['name'] }}">
+                        {{ icon('trash', 14) }}
+                    </button>
+                </form>
+            </div>
+        </article>
+    {% else %}
+        <div class="empty-state">
+            <div class="empty-icon">{{ icon('projects', 26) }}</div>
+            <h3>No projects yet</h3>
+            <p>Create your first infrastructure project to start uploading site media and tracking progress.</p>
+            <button type="button" class="btn" data-toggle="createProjectPanel">
+                {{ icon('plus', 16) }} Create your first project
+            </button>
+        </div>
+    {% endfor %}
+
+    {% if projects %}
+        <div class="empty-state" id="projectNoResults" style="display: none;">
+            <div class="empty-icon">{{ icon('search', 24) }}</div>
+            <h3>No matching projects</h3>
+            <p>Try a different search term or remove the status filter.</p>
+        </div>
+    {% endif %}
+</div>
+
+{% endblock %}

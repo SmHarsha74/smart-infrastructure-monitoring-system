@@ -1,0 +1,613 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon %}
+
+{% block title %}Settings{% endblock %}
+{% block page_title %}Settings{% endblock %}
+{% block page_subtitle %}Profile, appearance, notifications and workspace preferences{% endblock %}
+
+{% block content %}
+
+{% set user_name = session.get('user_name', 'User') %}
+{% set user_email = session.get('gmail', '') %}
+
+{% set start_page_labels = {
+    'dashboard': 'Dashboard',
+    'projects': 'Projects',
+    'ai-analysis': 'AI Analysis',
+    'alerts': 'Alerts',
+    'reports': 'Reports'
+} %}
+
+<div class="page-head">
+    <div>
+        <span class="section-eyebrow">Workspace</span>
+        <h2>Account settings</h2>
+        <p>Manage your profile, personalise the interface, and choose how SmartInfra keeps you informed.</p>
+    </div>
+
+    <div class="page-head-actions">
+        <a class="btn btn-ghost" href="{{ url_for('export_data') }}">
+            {{ icon('download', 16) }} Export data
+        </a>
+        <a class="btn btn-ghost" href="{{ url_for('dashboard') }}">
+            {{ icon('dashboard', 16) }} Dashboard
+        </a>
+    </div>
+</div>
+
+<section class="card mb-3 settings-hero">
+    <div class="avatar settings-hero-avatar">
+        {{ (user_name or 'U')[0]|upper }}
+    </div>
+
+    <div class="settings-hero-copy">
+        <h2>{{ user_name }}</h2>
+        <p class="small muted">{{ user_email or 'No email on file' }}</p>
+        <div class="btn-row mt-1">
+            <span class="badge badge-success"><span class="badge-dot"></span>Session active</span>
+            <span class="chip">{{ icon('shield', 13) }} Password protected</span>
+            <span class="chip">{{ icon('sparkle', 13) }} {{ user_settings.accent|capitalize }} accent</span>
+        </div>
+    </div>
+
+    <div class="settings-hero-meta">
+        <div class="mini-metric">
+            <span>Start page</span>
+            <strong>{{ start_page_labels.get(user_settings.start_page, 'Dashboard') }}</strong>
+        </div>
+        <div class="mini-metric">
+            <span>Density</span>
+            <strong>{{ user_settings.density|capitalize }}</strong>
+        </div>
+        <div class="mini-metric">
+            <span>Date format</span>
+            <strong>{{ user_settings.date_format }}</strong>
+        </div>
+    </div>
+</section>
+
+<nav class="settings-nav" aria-label="Settings sections">
+    <a href="#profile">{{ icon('user', 15) }} Profile</a>
+    <a href="#appearance">{{ icon('sparkle', 15) }} Appearance</a>
+    <a href="#notifications">{{ icon('bell', 15) }} Notifications</a>
+    <a href="#workspace">{{ icon('sliders', 15) }} Workspace</a>
+    <a href="#security">{{ icon('lock', 15) }} Security</a>
+    <a href="#data">{{ icon('shield', 15) }} Data &amp; privacy</a>
+</nav>
+
+<div class="grid grid-main-aside">
+
+    <div class="flow">
+
+        <section class="card settings-section" id="profile">
+            <div class="card-head">
+                <div>
+                    <h3>Edit profile</h3>
+                    <p>This information appears across your workspace.</p>
+                </div>
+                <span class="stat-icon is-info">{{ icon('user', 17) }}</span>
+            </div>
+
+            {% if success %}
+                <div class="flash flash-success mb-2" role="status">
+                    {{ icon('check-circle', 17) }}
+                    <div class="flash-body">{{ success }}</div>
+                </div>
+            {% endif %}
+
+            {% if error %}
+                <div class="flash flash-error mb-2" role="alert">
+                    {{ icon('alert', 17) }}
+                    <div class="flash-body">{{ error }}</div>
+                </div>
+            {% endif %}
+
+            <form method="POST" action="{{ url_for('settings') }}">
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="name">Full name</label>
+                        <input type="text" id="name" name="name"
+                               value="{{ user_name }}" maxlength="100"
+                               autocomplete="name" required>
+                    </div>
+
+                    <div class="field">
+                        <label for="email">Gmail address</label>
+                        <input type="email" id="email" name="email"
+                               value="{{ user_email }}" maxlength="254"
+                               autocomplete="email"
+                               pattern="[A-Za-z0-9._%+-]+@gmail\.com"
+                               title="Enter a Gmail address ending in @gmail.com"
+                               required>
+                        <span class="field-help">Must end in @gmail.com.</span>
+                    </div>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn">{{ icon('check', 16) }} Save changes</button>
+                </div>
+            </form>
+        </section>
+
+        <section class="card settings-section" id="appearance">
+            <div class="card-head">
+                <div>
+                    <h3>Appearance</h3>
+                    <p>Make the interface feel right for the way you work.</p>
+                </div>
+                <span class="stat-icon is-success">{{ icon('sparkle', 17) }}</span>
+            </div>
+
+            <form method="POST" action="{{ url_for('update_preferences') }}">
+                <input type="hidden" name="form_type" value="appearance">
+
+                <div class="field">
+                    <span class="form-label">Accent colour</span>
+                    <div class="choice-grid">
+                        {% for value, label, swatch, hint in [
+                            ('teal', 'Teal', '#0d9488', 'Calm and balanced'),
+                            ('blue', 'Blue', '#2563eb', 'Clear and precise'),
+                            ('violet', 'Violet', '#7c3aed', 'Creative and bold'),
+                            ('amber', 'Amber', '#d97706', 'Warm and energetic'),
+                            ('rose', 'Rose', '#e11d48', 'Vivid and focused')
+                        ] %}
+                            <label class="choice-card">
+                                <input type="radio" name="accent" value="{{ value }}"
+                                       {% if user_settings.accent == value %}checked{% endif %}>
+                                <span class="accent-swatch" style="--swatch: {{ swatch }};"></span>
+                                <span class="choice-body">
+                                    <strong>{{ label }}</strong>
+                                    <small>{{ hint }}</small>
+                                </span>
+                                <span class="choice-check">{{ icon('check', 12) }}</span>
+                            </label>
+                        {% endfor %}
+                    </div>
+                    <span class="field-help">Accent colour is applied across buttons, links and navigation highlights.</span>
+                </div>
+
+                <div class="field mt-2">
+                    <span class="form-label">Layout density</span>
+                    <div class="choice-grid choice-grid-2">
+                        <label class="choice-card">
+                            <input type="radio" name="density" value="comfortable"
+                                   {% if user_settings.density != 'compact' %}checked{% endif %}>
+                            <span class="choice-icon">{{ icon('dashboard', 16) }}</span>
+                            <span class="choice-body">
+                                <strong>Comfortable</strong>
+                                <small>More space between sections</small>
+                            </span>
+                            <span class="choice-check">{{ icon('check', 12) }}</span>
+                        </label>
+
+                        <label class="choice-card">
+                            <input type="radio" name="density" value="compact"
+                                   {% if user_settings.density == 'compact' %}checked{% endif %}>
+                            <span class="choice-icon">{{ icon('projects', 16) }}</span>
+                            <span class="choice-body">
+                                <strong>Compact</strong>
+                                <small>Fit more on screen at once</small>
+                            </span>
+                            <span class="choice-check">{{ icon('check', 12) }}</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="setting-list mt-2">
+                    <div class="setting-row">
+                        <div class="setting-copy">
+                            <span class="setting-title">Reduce motion</span>
+                            <span class="setting-desc">Limit animations and transitions across the app.</span>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" name="reduce_motion" aria-label="Reduce motion"
+                                   {% if user_settings.reduce_motion %}checked{% endif %}>
+                            <span class="switch-track" aria-hidden="true"></span>
+                        </label>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-copy">
+                            <span class="setting-title">Show email in the sidebar</span>
+                            <span class="setting-desc">Display your Gmail address under your name.</span>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" name="show_email" aria-label="Show email in sidebar"
+                                   {% if user_settings.show_email %}checked{% endif %}>
+                            <span class="switch-track" aria-hidden="true"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn">{{ icon('check', 16) }} Save appearance</button>
+                </div>
+            </form>
+        </section>
+
+        <section class="card settings-section" id="notifications">
+            <div class="card-head">
+                <div>
+                    <h3>Notifications</h3>
+                    <p>Choose which updates should reach you and how alerts appear.</p>
+                </div>
+                <span class="stat-icon is-warning">{{ icon('bell', 17) }}</span>
+            </div>
+
+            <form method="POST" action="{{ url_for('update_preferences') }}">
+                <input type="hidden" name="form_type" value="notifications">
+
+                <div class="setting-list">
+                    <div class="setting-row">
+                        <div class="setting-copy">
+                            <span class="setting-title">Project alert emails</span>
+                            <span class="setting-desc">Send an email when a project becomes At Risk or Delayed.</span>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" name="email_alerts" aria-label="Project alert emails"
+                                   {% if user_settings.email_alerts %}checked{% endif %}>
+                            <span class="switch-track" aria-hidden="true"></span>
+                        </label>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-copy">
+                            <span class="setting-title">Deadline reminders</span>
+                            <span class="setting-desc">Remind me about projects that are nearing their target.</span>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" name="deadline_reminders" aria-label="Deadline reminders"
+                                   {% if user_settings.deadline_reminders %}checked{% endif %}>
+                            <span class="switch-track" aria-hidden="true"></span>
+                        </label>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-copy">
+                            <span class="setting-title">Weekly portfolio digest</span>
+                            <span class="setting-desc">Receive a weekly summary of progress and open alerts.</span>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" name="weekly_digest" aria-label="Weekly portfolio digest"
+                                   {% if user_settings.weekly_digest %}checked{% endif %}>
+                            <span class="switch-track" aria-hidden="true"></span>
+                        </label>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-copy">
+                            <span class="setting-title">Alert counter in the sidebar</span>
+                            <span class="setting-desc">Show a badge with the number of flagged projects.</span>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" name="show_alert_badge" aria-label="Alert counter in sidebar"
+                                   {% if user_settings.show_alert_badge %}checked{% endif %}>
+                            <span class="switch-track" aria-hidden="true"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="notice notice-neutral mt-2">
+                    {{ icon('info', 17) }}
+                    <span>
+                        Your choices are saved with your account. Alert badges update immediately;
+                        email delivery requires an outbound mail configuration for this workspace.
+                    </span>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn">{{ icon('check', 16) }} Save notifications</button>
+                </div>
+            </form>
+        </section>
+
+        <section class="card settings-section" id="workspace">
+            <div class="card-head">
+                <div>
+                    <h3>Workspace defaults</h3>
+                    <p>Set the landing page and formatting used across your account.</p>
+                </div>
+                <span class="stat-icon is-info">{{ icon('sliders', 17) }}</span>
+            </div>
+
+            <form method="POST" action="{{ url_for('update_preferences') }}">
+                <input type="hidden" name="form_type" value="workspace">
+
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="start_page">Start page after sign-in</label>
+                        <select id="start_page" name="start_page">
+                            {% for value, label in [
+                                ('dashboard', 'Dashboard'),
+                                ('projects', 'Projects'),
+                                ('ai-analysis', 'AI Analysis'),
+                                ('alerts', 'Alerts'),
+                                ('reports', 'Reports')
+                            ] %}
+                                <option value="{{ value }}"
+                                        {% if user_settings.start_page == value %}selected{% endif %}>
+                                    {{ label }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                        <span class="field-help">Used after login and when you click the SmartInfra logo.</span>
+                    </div>
+
+                    <div class="field">
+                        <label for="date_format">Date format</label>
+                        <select id="date_format" name="date_format">
+                            {% for value in ['DD MMM YYYY', 'MMM DD, YYYY', 'YYYY-MM-DD', 'DD/MM/YYYY'] %}
+                                <option value="{{ value }}"
+                                        {% if user_settings.date_format == value %}selected{% endif %}>
+                                    {{ value }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                        <span class="field-help">Applied to project and media dates throughout the app.</span>
+                    </div>
+                </div>
+
+                <div class="setting-list mt-2">
+                    <div class="setting-row">
+                        <div class="setting-copy">
+                            <span class="setting-title">Confirm before deleting</span>
+                            <span class="setting-desc">Ask for confirmation before removing projects or media.</span>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" name="confirm_delete" aria-label="Confirm before deleting"
+                                   {% if user_settings.confirm_delete %}checked{% endif %}>
+                            <span class="switch-track" aria-hidden="true"></span>
+                        </label>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-copy">
+                            <span class="setting-title">Show project descriptions</span>
+                            <span class="setting-desc">Display description text on project cards in the portfolio.</span>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" name="show_project_descriptions" aria-label="Show project descriptions"
+                                   {% if user_settings.show_project_descriptions %}checked{% endif %}>
+                            <span class="switch-track" aria-hidden="true"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn">{{ icon('check', 16) }} Save workspace defaults</button>
+                </div>
+            </form>
+        </section>
+
+        <section class="card settings-section" id="security">
+            <div class="card-head">
+                <div>
+                    <h3>Change password</h3>
+                    <p>Use a strong password you do not reuse elsewhere.</p>
+                </div>
+                <span class="stat-icon is-warning">{{ icon('lock', 17) }}</span>
+            </div>
+
+            {% if password_error %}
+                <div class="flash flash-error mb-2" role="alert">
+                    {{ icon('alert', 17) }}
+                    <div class="flash-body">{{ password_error }}</div>
+                </div>
+            {% endif %}
+
+            {% if password_success %}
+                <div class="flash flash-success mb-2" role="status">
+                    {{ icon('check-circle', 17) }}
+                    <div class="flash-body">{{ password_success }}</div>
+                </div>
+            {% endif %}
+
+            <form action="{{ url_for('change_password') }}" method="POST">
+                <div class="form-grid" style="grid-template-columns: 1fr;">
+                    <div class="field">
+                        <label for="current_password">Current password</label>
+                        <div class="password-wrap">
+                            <input type="password" id="current_password" name="current_password"
+                                   autocomplete="current-password" required>
+                            <button type="button" class="toggle-password"
+                                    data-toggle-password="current_password"
+                                    aria-label="Show current password">Show</button>
+                        </div>
+                    </div>
+
+                    <div class="field">
+                        <label for="new_password">New password</label>
+                        <div class="password-wrap">
+                            <input type="password" id="new_password" name="new_password"
+                                   minlength="8" maxlength="128"
+                                   autocomplete="new-password" required>
+                            <button type="button" class="toggle-password"
+                                    data-toggle-password="new_password"
+                                    aria-label="Show new password">Show</button>
+                        </div>
+                        <span class="field-help">
+                            At least 8 characters with uppercase, lowercase, a number
+                            and a special character.
+                        </span>
+                    </div>
+
+                    <div class="field">
+                        <label for="confirm_password">Confirm new password</label>
+                        <div class="password-wrap">
+                            <input type="password" id="confirm_password" name="confirm_password"
+                                   minlength="8" maxlength="128"
+                                   autocomplete="new-password" required>
+                            <button type="button" class="toggle-password"
+                                    data-toggle-password="confirm_password"
+                                    aria-label="Show confirmation password">Show</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn">{{ icon('lock', 16) }} Update password</button>
+                </div>
+            </form>
+        </section>
+
+        <section class="card settings-section" id="data">
+            <div class="card-head">
+                <div>
+                    <h3>Data &amp; privacy</h3>
+                    <p>Download a copy of your workspace data or restore default preferences.</p>
+                </div>
+                <span class="stat-icon is-danger">{{ icon('shield', 17) }}</span>
+            </div>
+
+            <div class="setting-list">
+                <div class="setting-row">
+                    <div class="setting-copy">
+                        <span class="setting-title">Export workspace data</span>
+                        <span class="setting-desc">Download your profile, preferences, projects and media index as JSON.</span>
+                    </div>
+                    <a class="btn btn-ghost btn-sm" href="{{ url_for('export_data') }}">
+                        {{ icon('download', 15) }} Export
+                    </a>
+                </div>
+
+                <div class="setting-row">
+                    <div class="setting-copy">
+                        <span class="setting-title">Reset preferences</span>
+                        <span class="setting-desc">Restore appearance, notification and workspace defaults.</span>
+                    </div>
+                    <form method="POST" action="{{ url_for('reset_preferences') }}"
+                          data-confirm="Reset all preferences to their defaults? Your projects and media are not affected.">
+                        <button type="submit" class="btn btn-ghost btn-sm">
+                            {{ icon('refresh', 15) }} Reset
+                        </button>
+                    </form>
+                </div>
+
+                <div class="setting-row">
+                    <div class="setting-copy">
+                        <span class="setting-title">Active session</span>
+                        <span class="setting-desc">Signed in as {{ user_email or user_name }}.</span>
+                    </div>
+                    <a class="btn btn-danger-soft btn-sm" href="{{ url_for('logout') }}">
+                        {{ icon('logout', 15) }} Sign out
+                    </a>
+                </div>
+            </div>
+        </section>
+
+    </div>
+
+    <aside class="flow">
+
+        <section class="card">
+            <div class="card-head">
+                <div>
+                    <h3>Account information</h3>
+                    <p>Details from your active session.</p>
+                </div>
+            </div>
+
+            <div class="list">
+                <div class="list-row">
+                    <div class="list-row-main">
+                        <div class="list-row-title">Display name</div>
+                        <div class="list-row-sub">Shown in the sidebar and top bar.</div>
+                    </div>
+                    <span class="list-row-value" style="max-width: 45%; overflow-wrap: anywhere; text-align: right;">
+                        {{ user_name }}
+                    </span>
+                </div>
+
+                <div class="list-row">
+                    <div class="list-row-main">
+                        <div class="list-row-title">Email address</div>
+                        <div class="list-row-sub">Used to sign in.</div>
+                    </div>
+                    <span class="list-row-value" style="max-width: 45%; overflow-wrap: anywhere; text-align: right;">
+                        {{ user_email or 'Not set' }}
+                    </span>
+                </div>
+
+                <div class="list-row">
+                    <div class="list-row-main">
+                        <div class="list-row-title">Accent colour</div>
+                        <div class="list-row-sub">Used for buttons and highlights.</div>
+                    </div>
+                    <span class="badge badge-brand">{{ user_settings.accent|capitalize }}</span>
+                </div>
+
+                <div class="list-row">
+                    <div class="list-row-main">
+                        <div class="list-row-title">Start page</div>
+                        <div class="list-row-sub">Opens after sign-in.</div>
+                    </div>
+                    <span class="list-row-value">
+                        {{ start_page_labels.get(user_settings.start_page, 'Dashboard') }}
+                    </span>
+                </div>
+
+                <div class="list-row">
+                    <div class="list-row-main">
+                        <div class="list-row-title">Security</div>
+                        <div class="list-row-sub">Passwords are stored as hashes.</div>
+                    </div>
+                    <span class="badge badge-success">Protected</span>
+                </div>
+            </div>
+        </section>
+
+        <section class="card">
+            <div class="card-head">
+                <div>
+                    <h3>Quick access</h3>
+                    <p>Jump back into your workspace.</p>
+                </div>
+            </div>
+
+            <div class="action-grid">
+                <a class="action-tile" href="{{ url_for('dashboard') }}">
+                    <span class="action-icon">{{ icon('dashboard', 15) }}</span>
+                    <span>
+                        <strong>Dashboard</strong>
+                        <small>Portfolio overview</small>
+                    </span>
+                </a>
+
+                <a class="action-tile" href="{{ url_for('reports') }}">
+                    <span class="action-icon">{{ icon('reports', 15) }}</span>
+                    <span>
+                        <strong>Reports</strong>
+                        <small>Printable summary</small>
+                    </span>
+                </a>
+
+                <a class="action-tile" href="{{ url_for('media_gallery') }}">
+                    <span class="action-icon">{{ icon('media', 15) }}</span>
+                    <span>
+                        <strong>Media</strong>
+                        <small>Browse uploads</small>
+                    </span>
+                </a>
+
+                <a class="action-tile" href="{{ url_for('alerts') }}">
+                    <span class="action-icon">{{ icon('alerts', 15) }}</span>
+                    <span>
+                        <strong>Alerts</strong>
+                        <small>Flagged projects</small>
+                    </span>
+                </a>
+            </div>
+        </section>
+
+        <div class="notice notice-neutral">
+            {{ icon('info', 17) }}
+            <span>
+                Preferences are saved to your account immediately. Your projects and
+                uploaded media are never affected by appearance changes.
+            </span>
+        </div>
+
+    </aside>
+</div>
+
+{% endblock %}

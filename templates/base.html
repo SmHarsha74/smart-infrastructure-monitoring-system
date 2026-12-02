@@ -1,0 +1,173 @@
+{% from "macros.html" import icon %}
+<!DOCTYPE html>
+<html lang="en"
+      data-accent="{{ user_settings.accent|default('teal') }}"
+      data-density="{{ user_settings.density|default('comfortable') }}"
+      {% if user_settings.reduce_motion %}data-reduce-motion="true"{% endif %}>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0b1424">
+    <title>{% block title %}Dashboard{% endblock %} · SmartInfra Monitor</title>
+
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+    {% block head %}{% endblock %}
+</head>
+
+<body>
+<div class="app-shell" id="appShell">
+
+    <aside class="sidebar" id="sidebar">
+        <a class="brand" href="{{ url_for(start_endpoint|default('dashboard')) }}">
+            <span class="brand-mark">{{ icon('building', 20) }}</span>
+            <span class="brand-text">
+                Smart<strong>Infra</strong>
+                <small>Monitor</small>
+            </span>
+        </a>
+
+        <nav class="nav" aria-label="Main navigation">
+            <p class="nav-label">Workspace</p>
+
+            <a class="nav-link {% if request.endpoint == 'dashboard' %}is-active{% endif %}"
+               href="{{ url_for('dashboard') }}">
+                {{ icon('dashboard') }}<span>Dashboard</span>
+            </a>
+
+            <a class="nav-link {% if request.endpoint in ['projects_page', 'project_monitoring', 'create_project'] %}is-active{% endif %}"
+               href="{{ url_for('projects_page') }}">
+                {{ icon('projects') }}<span>Projects</span>
+            </a>
+
+            <a class="nav-link {% if request.endpoint == 'upload' %}is-active{% endif %}"
+               href="{{ url_for('upload') }}">
+                {{ icon('upload') }}<span>Upload Media</span>
+            </a>
+
+            <a class="nav-link {% if request.endpoint == 'media_gallery' %}is-active{% endif %}"
+               href="{{ url_for('media_gallery') }}">
+                {{ icon('media') }}<span>Media Gallery</span>
+            </a>
+
+            <p class="nav-label">Intelligence</p>
+
+            <a class="nav-link {% if request.endpoint == 'ai_analysis' %}is-active{% endif %}"
+               href="{{ url_for('ai_analysis') }}">
+                {{ icon('ai') }}<span>AI Analysis</span>
+            </a>
+
+            <a class="nav-link {% if request.endpoint == 'alerts' %}is-active{% endif %}"
+               href="{{ url_for('alerts') }}">
+                {{ icon('alerts') }}<span>Alerts</span>
+                {% if alert_count and user_settings.show_alert_badge %}
+                    <span class="nav-badge">{{ alert_count }}</span>
+                {% endif %}
+            </a>
+
+            <a class="nav-link {% if request.endpoint == 'reports' %}is-active{% endif %}"
+               href="{{ url_for('reports') }}">
+                {{ icon('reports') }}<span>Reports</span>
+            </a>
+
+            <p class="nav-label">Account</p>
+
+            <a class="nav-link {% if request.endpoint == 'settings' %}is-active{% endif %}"
+               href="{{ url_for('settings') }}">
+                {{ icon('settings') }}<span>Settings</span>
+            </a>
+        </nav>
+
+        <div class="sidebar-footer">
+            <div class="sidebar-user">
+                <div class="avatar">{{ (session.get('user_name') or 'U')[0]|upper }}</div>
+                <div class="sidebar-user-info">
+                    <strong>{{ session.get('user_name', 'User') }}</strong>
+                    <small>
+                        {%- if user_settings.show_email and session.get('gmail') -%}
+                            {{ session.get('gmail') }}
+                        {%- else -%}
+                            Signed in
+                        {%- endif -%}
+                    </small>
+                </div>
+            </div>
+
+            <a class="sidebar-logout" href="{{ url_for('logout') }}">
+                {{ icon('logout') }}<span>Sign out</span>
+            </a>
+        </div>
+    </aside>
+
+    <div class="nav-backdrop" id="navBackdrop"></div>
+
+    <div class="app-main">
+
+        <header class="topbar">
+            <button type="button" class="icon-btn menu-btn" id="menuToggle"
+                    aria-label="Toggle navigation" aria-controls="sidebar">
+                {{ icon('menu', 20) }}
+            </button>
+
+            <div class="topbar-title">
+                <h1>{% block page_title %}Dashboard{% endblock %}</h1>
+                <p>{% block page_subtitle %}Infrastructure development monitoring{% endblock %}</p>
+            </div>
+
+            <div class="topbar-actions">
+                <a class="btn btn-ghost btn-sm" href="{{ url_for('upload') }}">
+                    {{ icon('upload', 16) }}<span>Upload media</span>
+                </a>
+
+                <div class="user-chip" title="{{ session.get('gmail', '') }}">
+                    <div class="avatar">{{ (session.get('user_name') or 'U')[0]|upper }}</div>
+                    <div class="user-chip-text">
+                        <strong>{{ session.get('user_name', 'User') }}</strong>
+                        <small>
+                            {%- if user_settings.show_email and session.get('gmail') -%}
+                                {{ session.get('gmail') }}
+                            {%- else -%}
+                                Signed in
+                            {%- endif -%}
+                        </small>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <main class="page">
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    <div class="flash-stack">
+                        {% for category, message in messages %}
+                            {% set tone = category if category in ['success', 'error', 'warning', 'info'] else 'info' %}
+                            <div class="flash flash-{{ tone }}" role="status">
+                                {{ icon('check-circle' if tone == 'success' else ('alert' if tone in ['error', 'warning'] else 'info'), 18) }}
+                                <div class="flash-body">{{ message }}</div>
+                                <button type="button" class="flash-close" aria-label="Dismiss">
+                                    {{ icon('close', 15) }}
+                                </button>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            {% endwith %}
+
+            {% block content %}{% endblock %}
+        </main>
+
+        <footer class="app-footer">
+            <span>SmartInfra Monitor · Infrastructure Development Monitoring System</span>
+            <span>&copy; {{ current_year|default(2026) }} SmartInfra</span>
+        </footer>
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

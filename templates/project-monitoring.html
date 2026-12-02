@@ -1,0 +1,235 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, status_badge, progress_bar %}
+
+{% block title %}{{ project['name'] }}{% endblock %}
+{% block page_title %}Project monitoring{% endblock %}
+{% block page_subtitle %}{{ project['name'] }}{% endblock %}
+
+{% block content %}
+
+{% set progress = [[project['progress']|default(0)|int, 0]|max, 100]|min %}
+{% set gap = [70 - progress, 0]|max %}
+{% set tone = 'is-danger' if project['status'] == 'Delayed' else ('is-warning' if project['status'] == 'At Risk' else 'is-success') %}
+{% set image_count = media_files|selectattr('file_type', 'equalto', 'image')|list|length %}
+{% set video_count = media_files|selectattr('file_type', 'equalto', 'video')|list|length %}
+{% set latest_upload = media_files[0]['uploaded_at'] if media_files else '' %}
+{% set latest_name = media_files[0]['display_name']|default(media_files[0]['filename']) if media_files else '' %}
+
+<div class="page-head">
+    <div>
+        <span class="section-eyebrow">Project monitoring</span>
+        <h2>{{ project['name'] }}</h2>
+        <p class="project-head-meta">
+            <span>{{ icon('location', 14) }} {{ project['location'] }}</span>
+            {% if project['created_at'] %}
+                <span>{{ icon('calendar', 14) }} Added {{ project['created_at']|datefmt }}</span>
+            {% endif %}
+        </p>
+    </div>
+
+    <div class="page-head-actions">
+        <a class="btn btn-ghost" href="{{ url_for('projects_page') }}">
+            {{ icon('arrow-left', 16) }} Projects
+        </a>
+        <a class="btn btn-ghost" href="{{ url_for('ai_analysis') }}">
+            {{ icon('ai', 16) }} AI analysis
+        </a>
+        <a class="btn" href="{{ url_for('upload') }}">
+            {{ icon('upload', 16) }} Upload media
+        </a>
+    </div>
+</div>
+
+<section class="hero hero-monitor">
+    <div class="hero-content">
+        <span class="hero-eyebrow">{{ icon('building', 14) }} Site overview</span>
+        <h2>Delivery snapshot</h2>
+        <p>
+            {% if project['description'] %}
+                {{ project['description'] }}
+            {% else %}
+                Track recorded completion, current status and all site media uploaded for this project.
+            {% endif %}
+        </p>
+
+        <div class="hero-actions">
+            <a class="btn btn-light" href="{{ url_for('media_gallery', project_id=project['id']) }}">
+                {{ icon('media', 16) }} Open gallery
+            </a>
+            <a class="btn btn-soft" href="{{ url_for('upload') }}">
+                {{ icon('camera', 16) }} Add site media
+            </a>
+        </div>
+    </div>
+
+    <div class="hero-health">
+        <div class="health-dial {{ 'is-neutral' if not media_files and progress == 0 else tone }}"
+             style="--value: {{ progress }};"
+             title="Recorded construction progress for this project">
+            <div class="health-dial-inner">
+                <strong>{{ progress }}%</strong>
+                <span>Complete</span>
+            </div>
+        </div>
+
+        <div class="hero-health-meta">
+            <span class="health-pill {{ tone }}">
+                <span class="health-dot"></span>
+                {{ project['status'] }}
+            </span>
+            <p>
+                {% if progress >= 70 %}
+                    At or above the 70% on-track target
+                {% else %}
+                    {{ gap }} pt{{ '' if gap == 1 else 's' }} below the 70% target
+                {% endif %}
+            </p>
+        </div>
+    </div>
+</section>
+
+<section class="stat-grid kpi-grid">
+    <article class="stat-card">
+        <div class="stat-card-top">
+            <span class="stat-label">Construction progress</span>
+            <span class="stat-icon {{ tone }}">{{ icon('activity', 18) }}</span>
+        </div>
+        <div class="stat-value-row">
+            <span class="stat-number {{ tone }}">{{ progress }}%</span>
+            <span class="stat-trend {{ tone }}">
+                {% if progress >= 70 %}On target{% else %}{{ gap }} pts gap{% endif %}
+            </span>
+        </div>
+        <div class="stat-meter"><span class="{{ tone }}" style="width: {{ progress }}%"></span></div>
+        <p class="stat-foot">
+            {% if progress >= 70 %}
+                Meeting the 70% on-track threshold
+            {% else %}
+                {{ gap }} pt{{ '' if gap == 1 else 's' }} needed to reach on track
+            {% endif %}
+        </p>
+    </article>
+
+    <article class="stat-card">
+        <div class="stat-card-top">
+            <span class="stat-label">Current status</span>
+            <span class="stat-icon {{ tone }}">{{ icon('shield', 18) }}</span>
+        </div>
+        <div class="stat-value-row">
+            <span class="badge-row">{{ status_badge(project['status']) }}</span>
+            <span class="stat-trend">70% target</span>
+        </div>
+        <div class="stat-meter">
+            <span class="{{ tone }}" style="width: {{ progress }}%"></span>
+        </div>
+        <p class="stat-foot">Based on the last recorded progress value</p>
+    </article>
+
+    <article class="stat-card">
+        <div class="stat-card-top">
+            <span class="stat-label">Uploaded media</span>
+            <span class="stat-icon is-info">{{ icon('media', 18) }}</span>
+        </div>
+        <div class="stat-value-row">
+            <span class="stat-number">{{ media_files|length }}</span>
+            {% if media_files %}
+                <span class="stat-trend">{{ image_count }} img · {{ video_count }} vid</span>
+            {% endif %}
+        </div>
+        <div class="stat-split" aria-hidden="true">
+            {% if media_files %}
+                {% set image_pct = (image_count * 100 / (media_files|length))|round|int %}
+                <span class="is-info" style="width: {{ image_pct }}%"></span>
+                <span class="is-empty" style="width: {{ 100 - image_pct }}%"></span>
+            {% else %}
+                <span class="is-empty" style="width: 100%"></span>
+            {% endif %}
+        </div>
+        <p class="stat-foot">Site files linked to this project</p>
+    </article>
+
+    <article class="stat-card">
+        <div class="stat-card-top">
+            <span class="stat-label">Latest upload</span>
+            <span class="stat-icon is-warning">{{ icon('clock', 18) }}</span>
+        </div>
+        <div class="latest-upload">
+            {% if latest_upload %}
+                <span class="stat-date">{{ latest_upload }}</span>
+                <span class="latest-file" title="{{ latest_name }}">{{ latest_name }}</span>
+            {% else %}
+                <span class="stat-number" style="color: var(--muted-2);">—</span>
+            {% endif %}
+        </div>
+        <p class="stat-foot">
+            {% if latest_upload %}
+                Newest site media received
+            {% else %}
+                Upload media to start the activity timeline
+            {% endif %}
+        </p>
+    </article>
+</section>
+
+<section class="section">
+    <div class="section-head">
+        <div>
+            <span class="section-eyebrow">Media library</span>
+            <h2>Site photos &amp; videos</h2>
+            <p>Media uploaded for this project, newest first.</p>
+        </div>
+        <a class="link" href="{{ url_for('upload') }}">
+            {{ icon('plus', 14) }} Add media
+        </a>
+    </div>
+
+    {% if media_files %}
+        <div class="media-grid">
+            {% for media in media_files %}
+                {% set display_name = media['display_name']|default(media['filename']) %}
+                <article class="media-card">
+                    <div class="media-preview">
+                        <span class="media-type">
+                            {{ icon('image' if media['file_type'] == 'image' else 'video', 12) }}
+                            {{ media['file_type']|upper }}
+                        </span>
+
+                        {% if media['file_type'] == 'image' %}
+                            <a href="{{ url_for('uploaded_file', filename=media['filename']) }}"
+                               target="_blank" rel="noopener noreferrer"
+                               aria-label="Open {{ display_name }}">
+                                <img src="{{ url_for('uploaded_file', filename=media['filename']) }}"
+                                     alt="{{ display_name }}" loading="lazy">
+                            </a>
+                        {% else %}
+                            <video controls preload="metadata">
+                                <source src="{{ url_for('uploaded_file', filename=media['filename']) }}">
+                                Your browser does not support video playback.
+                            </video>
+                        {% endif %}
+                    </div>
+
+                    <div class="media-info">
+                        <h3 title="{{ media['filename'] }}">{{ display_name }}</h3>
+
+                        <div class="media-meta">
+                            <span>{{ icon('calendar', 13) }} {{ media['uploaded_at']|datefmt(true) }}</span>
+                            <span>{{ icon('folder', 13) }} {{ media['file_type']|title }} file</span>
+                        </div>
+                    </div>
+                </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="empty-state">
+            <div class="empty-icon">{{ icon('camera', 26) }}</div>
+            <h3>No site media uploaded yet</h3>
+            <p>Upload a construction photo or video to start monitoring this project.</p>
+            <a class="btn" href="{{ url_for('upload') }}">
+                {{ icon('upload', 16) }} Upload site media
+            </a>
+        </div>
+    {% endif %}
+</section>
+
+{% endblock %}

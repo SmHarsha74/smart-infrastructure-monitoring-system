@@ -1,0 +1,278 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, progress_bar %}
+
+{% block title %}Upload media{% endblock %}
+{% block page_title %}Upload site media{% endblock %}
+{% block page_subtitle %}Send construction photos or videos through AI analysis{% endblock %}
+
+{% block content %}
+
+<div class="page-head">
+    <div>
+        <h2>New site capture</h2>
+        <p>
+            Upload a photo or video from site. Images run object detection instantly;
+            videos are tracked frame by frame.
+        </p>
+    </div>
+
+    <div class="page-head-actions">
+        <a class="btn btn-ghost" href="{{ url_for('media_gallery') }}">
+            {{ icon('media', 16) }} Media gallery
+        </a>
+    </div>
+</div>
+
+<div class="grid grid-wide-aside">
+    <section class="card card-lg">
+        <div class="card-head">
+            <div>
+                <h3>Upload construction media</h3>
+                <p>Choose the project this capture belongs to.</p>
+            </div>
+            <span class="stat-icon">{{ icon('upload', 18) }}</span>
+        </div>
+
+        {% if not projects %}
+            <div class="notice notice-neutral mb-2">
+                {{ icon('info', 17) }}
+                <span>
+                    You have no projects yet. Create a project first so uploads can be
+                    linked to the right site.
+                </span>
+            </div>
+
+            <a class="btn" href="{{ url_for('projects_page') }}">
+                {{ icon('plus', 16) }} Create a project
+            </a>
+        {% else %}
+            <form action="{{ url_for('upload_media') }}" method="POST"
+                  enctype="multipart/form-data">
+                <div class="field mb-2">
+                    <label for="project_id">Project</label>
+                    <select id="project_id" name="project_id" required>
+                        <option value="">Select an infrastructure project…</option>
+                        {% for project in projects %}
+                            <option value="{{ project.id }}"
+                                {% if selected_project_id|string == project.id|string %}selected{% endif %}>
+                                {{ project.name }} — {{ project.location }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="dropzone" data-dropzone>
+                    <div class="dropzone-icon">{{ icon('camera', 24) }}</div>
+                    <h3>Drop your file here or click to browse</h3>
+                    <p>One image or video per upload.</p>
+                    <span class="dropzone-hint">
+                        JPG · JPEG · PNG · MP4 · AVI · MOV · MKV
+                    </span>
+
+                    <input type="file" name="file" data-file-input
+                           accept=".jpg,.jpeg,.png,.mp4,.avi,.mov,.mkv" required
+                           aria-label="Select construction media">
+                </div>
+
+                <div class="file-preview" data-file-preview>
+                    <img class="file-preview-media" data-preview-image alt="Selected file preview" style="display: none;">
+                    <video class="file-preview-media" data-preview-video controls muted
+                           style="display: none;"></video>
+                    <p class="file-preview-name">
+                        {{ icon('check-circle', 15) }}
+                        <span data-file-name>Selected file</span>
+                    </p>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-lg">
+                        {{ icon('upload', 17) }} Upload &amp; analyse
+                    </button>
+                    <span class="small muted">Analysis may take a moment for videos.</span>
+                </div>
+            </form>
+        {% endif %}
+    </section>
+
+    <aside class="flow">
+        <section class="card">
+            <div class="card-head">
+                <div>
+                    <h3>How analysis works</h3>
+                    <p>What happens after you upload.</p>
+                </div>
+            </div>
+
+            <div class="list">
+                <div class="list-row">
+                    <div class="list-row-main">
+                        <div class="list-row-title">1 · Object detection</div>
+                        <div class="list-row-sub">Images are scanned and annotated with bounding boxes.</div>
+                    </div>
+                    <span class="stat-icon is-info" style="width: 32px; height: 32px;">{{ icon('image', 15) }}</span>
+                </div>
+
+                <div class="list-row">
+                    <div class="list-row-main">
+                        <div class="list-row-title">2 · Video tracking</div>
+                        <div class="list-row-sub">Frames are processed to estimate activity levels.</div>
+                    </div>
+                    <span class="stat-icon is-warning" style="width: 32px; height: 32px;">{{ icon('video', 15) }}</span>
+                </div>
+
+                <div class="list-row">
+                    <div class="list-row-main">
+                        <div class="list-row-title">3 · Project signal</div>
+                        <div class="list-row-sub">Results feed the project's activity snapshot.</div>
+                    </div>
+                    <span class="stat-icon is-success" style="width: 32px; height: 32px;">{{ icon('activity', 15) }}</span>
+                </div>
+            </div>
+        </section>
+
+        <section class="card">
+            <div class="card-head">
+                <div>
+                    <h3>Good captures</h3>
+                    <p>Tips for more reliable results.</p>
+                </div>
+            </div>
+
+            <ul class="small muted" style="margin: 0; padding-left: 18px; line-height: 1.9;">
+                <li>Shoot in daylight and keep the camera steady.</li>
+                <li>Keep machinery and workers clearly visible.</li>
+                <li>Prefer short clips over long, shaky videos.</li>
+                <li>Upload the most recent site state.</li>
+            </ul>
+
+            <div class="notice notice-neutral mt-2">
+                {{ icon('info', 16) }}
+                <span>
+                    AI activity is an estimate. It is not a verified measure of
+                    construction completion or site safety.
+                </span>
+            </div>
+        </section>
+    </aside>
+</div>
+
+{% if success %}
+    <div class="flash flash-success mt-3" role="status">
+        {{ icon('check-circle', 18) }}
+        <div class="flash-body">{{ success }}</div>
+    </div>
+{% endif %}
+
+{% if detected_objects or detected_image or tracked_video %}
+<section class="section mt-3">
+    <div class="section-head">
+        <div>
+            <h2>Analysis results</h2>
+            <p>Fresh output from the latest upload.</p>
+        </div>
+        <a class="link" href="{{ url_for('ai_analysis') }}">
+            Run full project analysis {{ icon('arrow-right', 14) }}
+        </a>
+    </div>
+
+    {% if detected_image or detected_objects %}
+        <div class="grid grid-wide-aside">
+            <article class="card">
+                <div class="card-head">
+                    <div>
+                        <h3>Annotated image</h3>
+                        <p>Bounding boxes returned by the detector.</p>
+                    </div>
+                    {% if image_progress is not none %}
+                        <span class="badge badge-brand">{{ image_progress }}% activity</span>
+                    {% endif %}
+                </div>
+
+                {% if detected_image %}
+                    <div class="preview-block">
+                        <img src="{{ url_for('detected_file', filename=detected_image.split('/')[-1]) }}"
+                             alt="AI-detected construction image">
+                    </div>
+                {% else %}
+                    <p class="muted small">No annotated preview was produced for this image.</p>
+                {% endif %}
+            </article>
+
+            <article class="card">
+                <div class="card-head">
+                    <div>
+                        <h3>Detected objects</h3>
+                        <p>{{ detected_objects|length }} object{{ '' if detected_objects|length == 1 else 's' }} found.</p>
+                    </div>
+                </div>
+
+                {% if detected_objects %}
+                    <div class="list">
+                        {% for object in detected_objects %}
+                            <div class="list-row">
+                                <div class="list-row-main">
+                                    <div class="list-row-title">{{ object['name'] }}</div>
+                                    <div class="list-row-sub">Detector confidence</div>
+                                </div>
+                                <span class="badge badge-brand">{{ object['confidence'] }}%</span>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="muted small">No objects were detected in this image.</p>
+                {% endif %}
+            </article>
+        </div>
+    {% endif %}
+
+    {% if tracked_video %}
+        <div class="grid grid-wide-aside mt-2">
+            <article class="card">
+                <div class="card-head">
+                    <div>
+                        <h3>Tracked video</h3>
+                        <p>Objects tracked across the processed frames.</p>
+                    </div>
+                    {% if video_progress is not none %}
+                        <span class="badge badge-brand">{{ video_progress }}% activity</span>
+                    {% endif %}
+                </div>
+
+                <div class="preview-block">
+                    <video controls preload="metadata">
+                        <source src="{{ url_for('tracked_file', filename=tracked_video) }}">
+                        Your browser does not support video playback.
+                    </video>
+                </div>
+            </article>
+
+            <article class="card">
+                <div class="card-head">
+                    <div>
+                        <h3>Tracking summary</h3>
+                        <p>{{ video_frames|default(0) }} frames processed.</p>
+                    </div>
+                </div>
+
+                {% if video_progress is not none %}
+                    <p class="small muted mb-1">Estimated construction activity</p>
+                    <div class="stat-number" style="color: var(--brand-700);">{{ video_progress }}%</div>
+                    <div class="mt-1">{{ progress_bar(video_progress, 'brand') }}</div>
+                {% endif %}
+
+                {% if video_objects %}
+                    <div class="pill-list">
+                        {% for name, count in video_objects.items()|sort %}
+                            <span class="pill">{{ name }}: {{ count }}</span>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="muted small mt-2">No tracked object counts were returned.</p>
+                {% endif %}
+            </article>
+        </div>
+    {% endif %}
+</section>
+{% endif %}
+
+{% endblock %}

@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon %}
+
+{% block title %}Create project{% endblock %}
+{% block page_title %}Create project{% endblock %}
+{% block page_subtitle %}Add a new infrastructure site{% endblock %}
+
+{% block content %}
+<div class="page-head">
+    <div>
+        <h2>New infrastructure project</h2>
+        <p>Add the project basics now — you can upload site media and run AI analysis afterwards.</p>
+    </div>
+
+    <div class="page-head-actions">
+        <a class="btn btn-ghost" href="{{ url_for('projects_page') }}">
+            {{ icon('arrow-left', 16) }} Back to projects
+        </a>
+    </div>
+</div>
+
+<div class="grid grid-main-aside">
+    <section class="card card-lg">
+        <div class="card-head">
+            <div>
+                <h3>Project details</h3>
+                <p>Fields marked required must be filled in.</p>
+            </div>
+            <span class="stat-icon">{{ icon('projects', 18) }}</span>
+        </div>
+
+        <form action="{{ url_for('create_project') }}" method="POST">
+            <div class="form-grid">
+                <div class="field">
+                    <label for="name">Project name</label>
+                    <input type="text" id="name" name="name"
+                           placeholder="Example: Highway Development Project"
+                           maxlength="150" required>
+                </div>
+
+                <div class="field">
+                    <label for="location">Location</label>
+                    <input type="text" id="location" name="location"
+                           placeholder="Example: Bengaluru, Karnataka"
+                           maxlength="150" required>
+                </div>
+
+                <div class="field field-full">
+                    <label for="description">Description <span class="muted">(optional)</span></label>
+                    <textarea id="description" name="description"
+                              placeholder="Scope, milestones or notes about this site."></textarea>
+                </div>
+
+                <div class="field">
+                    <label for="progress">Current progress (%)</label>
+                    <input type="number" id="progress" name="progress"
+                           min="0" max="100" value="0" required>
+                    <span class="field-help">0–39 delayed · 40–69 at risk · 70+ on track.</span>
+                </div>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn">{{ icon('plus', 16) }} Create project</button>
+                <a class="btn btn-ghost" href="{{ url_for('projects_page') }}">Cancel</a>
+            </div>
+        </form>
+    </section>
+
+    <aside class="card">
+        <div class="card-head">
+            <div>
+                <h3>Next steps</h3>
+                <p>Once the project exists you can:</p>
+            </div>
+        </div>
+
+        <div class="list">
+            <div class="list-row">
+                <div class="list-row-main">
+                    <div class="list-row-title">Upload site media</div>
+                    <div class="list-row-sub">Attach photos and videos to this site.</div>
+                </div>
+                <span class="stat-icon is-info" style="width: 32px; height: 32px;">{{ icon('upload', 15) }}</span>
+            </div>
+
+            <div class="list-row">
+                <div class="list-row-main">
+                    <div class="list-row-title">Run AI analysis</div>
+                    <div class="list-row-sub">Detect objects and estimate activity.</div>
+                </div>
+                <span class="stat-icon is-warning" style="width: 32px; height: 32px;">{{ icon('ai', 15) }}</span>
+            </div>
+
+            <div class="list-row">
+                <div class="list-row-main">
+                    <div class="list-row-title">Monitor progress</div>
+                    <div class="list-row-sub">Review status, media and alerts.</div>
+                </div>
+                <span class="stat-icon is-success" style="width: 32px; height: 32px;">{{ icon('activity', 15) }}</span>
+            </div>
+        </div>
+    </aside>
+</div>
+{% endblock %}
